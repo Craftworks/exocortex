@@ -1,0 +1,9 @@
+.DS_Store
+/tmp
+/.claude
+CLAUDE.md
+
+# private files
+/claims/
+/principles/
+/scenes/
