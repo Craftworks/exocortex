@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""exocortex コマンドの入口。サブコマンドへ振り分ける。"""
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+from check import run_check
+from extract import run_extract
+from show import run_show
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="exocortex")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_extract = sub.add_parser("extract", help="主張、原則、場面を抽出する")
+    p_extract.add_argument("--mode", choices=["research", "grounded"], required=True,
+                           help="research: モデルの知識と Web 検索 / grounded: 原典テキスト")
+    p_extract.add_argument("source_id", help="出典 ID（例: release-it-2e）")
+
+    p_show = sub.add_parser("show", help="棚と生成物の一覧と表示")
+    p_show.add_argument("target", choices=["books", "principles", "claims", "scenes"],
+                        help="表示する層")
+
+    sub.add_parser("check", help="公開前の確認と参照整合の検証")
+
+    args = parser.parse_args(argv)
+    if args.command == "extract":
+        return run_extract(args.mode, args.source_id)
+    if args.command == "show":
+        return run_show(args.target)
+    if args.command == "check":
+        return run_check()
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
