@@ -1,0 +1,1101 @@
+---
+id: software-engineering-at-google
+status: undecided
+confirmed_on: 2026-12-08
+editions:
+  - lang: en
+    edition: 1
+    title: "Software Engineering at Google"
+    authors: ["Titus Winters", "Tom Manshreck", "Hyrum Wright"]
+    publisher: "O'Reilly Media"
+    year: 2020
+    reference: true
+    formats:
+      - format: print
+        isbn: "9781492082798"
+      - format: ebook
+        isbn: "9781492082743"
+  - lang: ja
+    edition: null
+    based_on_edition: unknown
+    title: "Googleのソフトウェアエンジニアリング ―持続可能なプログラミングを支える技術、文化、プロセス"
+    authors: ["Titus Winters", "Tom Manshreck", "Hyrum Wright"]
+    publisher: "オライリー・ジャパン"
+    year: 2021
+    reference: false
+    formats:
+      - format: print
+        isbn: "9784873119656"
+---
+
+# Software Engineering at Google
+
+## 概要
+
+長期間にわたり大規模なコードベースを開発・保守するエンジニアや組織が、 コードレビュー、テスト、依存関係管理、変更管理、開発文化などを通じて、 ソフトウェアを持続的に進化させる方法を学ぶ本。
+
+## 判定
+
+大規模・長期保守の実務知だが、規模の適合と読了可能性の基準で保留した。持続可能性を扱う段階で再判定する（2026-11-19 判定）。
+
+## 書誌メモ
+
+電子版はEPUBのISBNとした。電子版ISBNが複数あり形式対応は未確認：9781492082767、9781492082781。
+日本語版は原書名の明記はあるが版番号の明記は未確認のため、翻訳元は unknown とした（英語版は第1版のみ確認）。
+Open Library OL30370705M、Work OL22293580W。OCLC 1144086840・LCCN 2021-443590とする情報は二次情報のみで未確認。
+書誌情報は2026-12-08に出版社ページ等で確認した。
+目次の出典: https://abseil.io/resources/swe-book
+目次の出典: https://www.oreilly.com/library/view/software-engineering-at/9781492082781/
+目次の出典: https://www.shroffpublishers.com/index.php?dispatch=attachments.getfile&attachment_id=1169
+目次の出典: https://abseil.io/resources/swe-book/html/ch23.html
+目次の出典: https://abseil.io/resources/swe-book/html/ch24.html
+
+## 目次 (en)
+
+英語第1版（O'Reilly, 2020、First Edition, March 2020）の目次。出典は書籍目次PDF等で、公式HTML版（abseil.io）等で後半を照合した。
+
+- Foreword
+- Preface
+- Part I. Thesis
+  - 1. What Is Software Engineering?
+    - Time and Change
+    - Hyrum’s Law
+    - Example: Hash Ordering
+    - Why Not Just Aim for “Nothing Changes”?
+    - Scale and Efficiency
+    - Policies That Don’t Scale
+    - Policies That Scale Well
+    - Example: Compiler Upgrade
+    - Shifting Left
+    - Trade-offs and Costs
+    - Example: Markers
+    - Inputs to Decision Making
+    - Example: Distributed Builds
+    - Example: Deciding Between Time and Scale
+    - Revisiting Decisions, Making Mistakes
+    - Software Engineering Versus Programming
+    - Conclusion
+    - TL;DRs
+- Part II. Culture
+  - 2. How to Work Well on Teams
+    - Help Me Hide My Code
+    - The Genius Myth
+    - Hiding Considered Harmful
+    - Early Detection
+    - The Bus Factor
+    - Pace of Progress
+    - In Short, Don’t Hide
+    - It’s All About the Team
+    - The Three Pillars of Social Interaction
+    - Why Do These Pillars Matter?
+    - Humility, Respect, and Trust in Practice
+    - Blameless Post-Mortem Culture
+    - Being Googley
+    - Conclusion
+    - TL;DRs
+  - 3. Knowledge Sharing
+    - Challenges to Learning
+    - Philosophy
+    - Setting the Stage: Psychological Safety
+    - Mentorship
+    - Psychological Safety in Large Groups
+    - Growing Your Knowledge
+    - Ask Questions
+    - Understand Context
+    - Scaling Your Questions: Ask the Community
+    - Group Chats
+    - Mailing Lists
+    - YAQS: Question-and-Answer Platform
+    - Scaling Your Knowledge: You Always Have Something to Teach
+    - Office Hours
+    - Tech Talks and Classes
+    - Documentation
+    - Code
+    - Scaling Your Organization’s Knowledge
+    - Cultivating a Knowledge-Sharing Culture
+    - Establishing Canonical Sources of Information
+    - Staying in the Loop
+    - Readability: Standardized Mentorship Through Code Review
+    - What Is the Readability Process?
+    - Why Have This Process?
+    - Conclusion
+    - TL;DRs
+  - 4. Engineering for Equity
+    - Bias Is the Default
+    - Understanding the Need for Diversity
+    - Building Multicultural Capacity
+    - Making Diversity Actionable
+    - Reject Singular Approaches
+    - Challenge Established Processes
+    - Values Versus Outcomes
+    - Stay Curious, Push Forward
+    - Conclusion
+    - TL;DRs
+  - 5. How to Lead a Team
+    - Managers and Tech Leads (and Both)（マネージャーとテックリード
+    - The Engineering Manager
+    - The Tech Lead
+    - The Tech Lead Manager
+    - Moving from an Individual Contributor Role to a Leadership Role
+    - The Only Thing to Fear Is…Well, Everything
+    - Servant Leadership
+    - The Engineering Manager
+    - Manager Is a Four-Letter Word
+    - Today’s Engineering Manager
+    - Antipatterns
+    - Antipattern: Hire Pushovers
+    - Antipattern: Ignore Low Performers
+    - Antipattern: Ignore Human Issues
+    - Antipattern: Be Everyone’s Friend
+    - Antipattern: Compromise the Hiring Bar
+    - Antipattern: Treat Your Team Like Children
+    - Positive Patterns
+    - Lose the Ego
+    - Be a Zen Master
+    - Be a Catalyst
+    - Remove Roadblocks
+    - Be a Teacher and a Mentor
+    - Set Clear Goals
+    - Be Honest
+    - Track Happiness
+    - The Unexpected Question
+    - Other Tips and Tricks
+    - People Are Like Plants
+    - Intrinsic Versus Extrinsic Motivation
+    - Conclusion
+    - TL;DRs
+  - 6. Leading at Scale
+    - Always Be Deciding
+    - The Parable of the Airplane
+    - Identify the Blinders
+    - Identify the Key Trade-Offs
+    - Decide, Then Iterate
+    - Always Be Leaving
+    - Your Mission: Build a “Self-Driving” Team
+    - Dividing the Problem Space
+    - Always Be Scaling
+    - The Cycle of Success
+    - Important Versus Urgent
+    - Learn to Drop Balls
+    - Protecting Your Energy
+    - Conclusion
+    - TL;DRs
+  - 7. Measuring Engineering Productivity
+    - Why Should We Measure Engineering Productivity?
+    - Triage: Is It Even Worth Measuring?
+    - Selecting Meaningful Metrics with Goals and Signals
+    - Goals
+    - Signals
+    - Metrics
+    - Using Data to Validate Metrics
+    - Taking Action and Tracking Results
+    - Conclusion
+    - TL;DRs
+- Part III. Processes
+  - 8. Style Guides and Rules
+    - Why Have Rules?
+    - Creating the Rules
+    - Guiding Principles
+    - The Style Guide
+    - Changing the Rules
+    - The Process
+    - The Style Arbiters
+    - Exceptions
+    - Guidance
+    - Applying the Rules
+    - Error Checkers
+    - Code Formatters
+    - Conclusion
+    - TL;DRs
+  - 9. Code Review
+    - Code Review Flow
+    - How Code Review Works at Google
+    - Code Review Benefits
+    - Code Correctness
+    - Comprehension of Code
+    - Code Consistency
+    - Psychological and Cultural Benefits
+    - Knowledge Sharing
+    - Code Review Best Practices
+    - Be Polite and Professional
+    - Write Small Changes
+    - Write Good Change Descriptions
+    - Keep Reviewers to a Minimum
+    - Automate Where Possible
+    - Types of Code Reviews
+    - Greenfield Code Reviews
+    - Behavioral Changes, Improvements, and Optimizations
+    - Bug Fixes and Rollbacks
+    - Refactorings and Large-Scale Changes
+    - Conclusion
+    - TL;DRs
+  - 10. Documentation
+    - What Qualifies as Documentation?
+    - Why Is Documentation Needed?
+    - Documentation Is Like Code
+    - Know Your Audience
+    - Types of Audiences
+    - Documentation Types
+    - Reference Documentation
+    - Design Docs
+    - Tutorials
+    - Conceptual Documentation
+    - Landing Pages
+    - Documentation Reviews
+    - Documentation Philosophy
+    - WHO, WHAT, WHEN, WHERE, and WHY
+    - The Beginning, Middle, and End
+    - The Parameters of Good Documentation
+    - Deprecating Documents
+    - When Do You Need Technical Writers?
+    - Conclusion
+    - TL;DRs
+  - 11. Testing Overview
+    - Why Do We Write Tests?
+    - The Story of Google Web Server
+    - Testing at the Speed of Modern Development
+    - Write, Run, React
+    - Benefits of Testing Code
+    - Designing a Test Suite
+    - Test Size
+    - Test Scope
+    - The Beyoncé Rule
+    - A Note on Code Coverage
+    - Testing at Google Scale
+    - The Pitfalls of a Large Test Suite
+    - History of Testing at Google
+    - Orientation Classes
+    - Test Certified
+    - Testing on the Toilet
+    - Testing Culture Today
+    - The Limits of Automated Testing
+    - Conclusion
+    - TL;DRs
+  - 12. Unit Testing
+    - The Importance of Maintainability
+    - Preventing Brittle Tests
+    - Strive for Unchanging Tests
+    - Test via Public APIs
+    - Test State, Not Interactions
+    - Writing Clear Tests
+    - Make Your Tests Complete and Concise
+    - Test Behaviors, Not Methods
+    - Don’t Put Logic in Tests
+    - Write Clear Failure Messages
+    - Tests and Code Sharing: DAMP, Not DRY
+    - Shared Values
+    - Shared Setup
+    - Shared Helpers and Validation
+    - Defining Test Infrastructure
+    - Conclusion
+    - TL;DRs
+  - 13. Test Doubles
+    - The Impact of Test Doubles on Software Development
+    - Test Doubles at Google
+    - Basic Concepts
+    - An Example Test Double
+    - Seams
+    - Mocking Frameworks
+    - Techniques for Using Test Doubles
+    - Faking
+    - Stubbing
+    - Interaction Testing
+    - Real Implementations
+    - Prefer Realism Over Isolation
+    - How to Decide When to Use a Real Implementation
+    - Faking
+    - Why Are Fakes Important?
+    - When Should Fakes Be Written?
+    - The Fidelity of Fakes
+    - Fakes Should Be Tested
+    - What to Do If a Fake Is Not Available
+    - Stubbing
+    - The Dangers of Overusing Stubbing
+    - When Is Stubbing Appropriate?
+    - Interaction Testing
+    - Prefer State Testing Over Interaction Testing
+    - When Is Interaction Testing Appropriate?
+    - Best Practices for Interaction Testing
+    - Conclusion
+    - TL;DRs
+  - 14. Larger Testing
+    - What Are Larger Tests?
+    - Fidelity
+    - Common Gaps in Unit Tests
+    - Why Not Have Larger Tests?
+    - Larger Tests at Google
+    - Larger Tests and Time
+    - Larger Tests at Google Scale
+    - Structure of a Large Test
+    - The System Under Test
+    - Test Data
+    - Verification
+    - Types of Larger Tests
+    - Functional Testing of One or More Interacting Binaries
+    - Browser and Device Testing
+    - Performance, Load, and Stress testing
+    - Deployment Configuration Testing
+    - Exploratory Testing
+    - A/B Diff Regression Testing
+    - UAT
+    - Probers and Canary Analysis
+    - Disaster Recovery and Chaos Engineering
+    - User Evaluation
+    - Large Tests and the Developer Workflow
+    - Authoring Large Tests
+    - Running Large Tests
+    - Owning Large Tests
+    - Conclusion
+    - TL;DRs
+  - 15. Deprecation
+    - Why Deprecate?
+    - Why Is Deprecation So Hard?
+    - Deprecation During Design
+    - Types of Deprecation
+    - Advisory Deprecation
+    - Compulsory Deprecation
+    - Deprecation Warnings
+    - Managing the Deprecation Process
+    - Process Owners
+    - Milestones
+    - Deprecation Tooling
+    - Conclusion
+    - TL;DRs
+- Part IV. Tools
+  - 16. Version Control and Branch Management
+    - What Is Version Control?
+    - Why Is Version Control Important?
+    - Centralized VCS Versus Distributed VCS
+    - Source of Truth
+    - Version Control Versus Dependency Management
+    - Branch Management
+    - Work in Progress Is Akin to a Branch
+    - Dev Branches
+    - Release Branches
+    - Version Control at Google
+    - One Version
+    - Scenario: Multiple Available Versions
+    - The “One-Version” Rule
+    - (Nearly) No Long-Lived Branches（
+    - What About Release Branches?
+    - Monorepos
+    - Future of Version Control
+    - Conclusion
+    - TL;DRs
+  - 17. Code Search
+    - The Code Search UI
+    - How Do Googlers Use Code Search?
+    - Where?
+    - What?
+    - How?
+    - Why?
+    - Who and When?
+    - Why a Separate Web Tool?
+    - Scale
+    - Zero Setup Global Code View
+    - Specialization
+    - Integration with Other Developer Tools
+    - API Exposure
+    - Impact of Scale on Design
+    - Search Query Latency
+    - Index Latency
+    - Google’s Implementation
+    - Search Index
+    - Ranking
+    - Selected Trade-Offs
+    - Completeness: Repository at Head
+    - Completeness: All Versus Most-Relevant Results
+    - Completeness: Head Versus Branches Versus All History Versus Workspaces
+    - Expressiveness: Token Versus Substring Versus Regex
+    - Conclusion
+    - TL;DRs
+  - 18. Build Systems and Build Philosophy
+    - Purpose of a Build System
+    - What Happens Without a Build System?
+    - But All I Need Is a Compiler!
+    - Shell Scripts to the Rescue?
+    - Modern Build Systems
+    - It’s All About Dependencies
+    - Task-Based Build Systems
+    - Artifact-Based Build Systems
+    - Distributed Builds
+    - Time, Scale, Trade-Offs
+    - Dealing with Modules and Dependencies
+    - Using Fine-Grained Modules and the 1:1:1 Rule
+    - Minimizing Module Visibility
+    - Managing Dependencies
+    - Conclusion
+    - TL;DRs
+  - 19. Critique: Google’s Code Review Tool
+    - Code Review Tooling Principles
+    - Code Review Flow
+    - Notifications
+    - Stage 1: Create a Change
+    - Diffing
+    - Analysis Results
+    - Tight Tool Integration
+    - Stage 2: Request Review
+    - Stages 3 and 4: Understanding and Commenting on a Change
+    - Commenting
+    - Understanding the State of a Change
+    - Stage 5: Change Approvals (Scoring a Change)（ステージ5：変更の承認
+    - Stage 6: Commiting a Change
+    - After Commit: Tracking History
+    - Conclusion
+    - TL;DRs
+  - 20. Static Analysis
+    - Characteristics of Effective Static Analysis
+    - Scalability
+    - Usability
+    - Key Lessons in Making Static Analysis Work
+    - Focus on Developer Happiness
+    - Make Static Analysis a Part of the Core Developer Workflow
+    - Empower Users to Contribute
+    - Tricorder: Google’s Static Analysis Platform
+    - Integrated Tools
+    - Integrated Feedback Channels
+    - Suggested Fixes
+    - Per-Project Customization
+    - Presubmits
+    - Compiler Integration
+    - Analysis While Editing and Browsing Code
+    - Conclusion
+    - TL;DRs
+  - 21. Dependency Management
+    - Why Is Dependency Management So Difficult?
+    - Conflicting Requirements and Diamond Dependencies
+    - Importing Dependencies
+    - Compatibility Promises
+    - Considerations When Importing
+    - How Google Handles Importing Dependencies
+    - Dependency Management, In Theory
+    - Nothing Changes (aka The Static Dependency Model)（何も変わらない
+    - Semantic Versioning
+    - Bundled Distribution Models
+    - Live at Head
+    - The Limitations of SemVer
+    - SemVer Might Overconstrain
+    - SemVer Might Overpromise
+    - Motivations
+    - Minimum Version Selection
+    - So, Does SemVer Work?
+    - Dependency Management with Infinite Resources
+    - Exporting Dependencies
+    - Conclusion
+    - TL;DRs
+  - 22. Large-Scale Changes
+    - What Is a Large-Scale Change?
+    - Who Deals with LSCs?
+    - Barriers to Atomic Changes
+    - Technical Limitations
+    - Merge Conflicts
+    - No Haunted Graveyards
+    - Heterogeneity
+    - Testing
+    - Code Review
+    - LSC Infrastructure
+    - Policies and Culture
+    - Codebase Insight
+    - Change Management
+    - Testing
+    - Language Support
+    - The LSC Process
+    - Authorization
+    - Change Creation
+    - Sharding and Submitting
+    - Cleanup
+    - Conclusion
+    - TL;DRs
+  - 23. Continuous Integration
+    - CI Concepts
+    - Fast Feedback Loops
+    - Automation
+    - Continuous Testing
+    - CI Challenges
+    - Hermetic Testing
+    - CI at Google
+    - CI Case Study: Google Takeout
+    - But I Can’t Afford CI
+    - Conclusion
+    - TL;DRs
+  - 24. Continuous Delivery
+    - Idioms of Continuous Delivery at Google
+    - Velocity Is a Team Sport: How to Break Up a Deployment into Manageable Pieces
+    - Evaluating Changes in Isolation: Flag-Guarding Features
+    - Striving for Agility: Setting Up a Release Train
+    - No Binary Is Perfect
+    - Meet Your Release Deadline
+    - Quality and User-Focus: Ship Only What Gets Used
+    - Shifting Left: Making Data-Driven Decisions Earlier
+    - Changing Team Culture: Building Discipline into Deployment
+    - Conclusion
+    - TL;DRs
+  - 25. Compute as a Service
+    - Taming the Compute Environment
+    - Automation of Toil
+    - Containerization and Multitenancy
+    - Summary
+    - Writing Software for Managed Compute
+    - Architecting for Failure
+    - Batch Versus Serving
+    - Managing State
+    - Connecting to a Service
+    - One-Off Code
+    - CaaS Over Time and Scale
+    - Containers as an Abstraction
+    - One Service to Rule Them All
+    - Submitted Configuration
+    - Choosing a Compute Service
+    - Centralization Versus Customization
+    - Level of Abstraction: Serverless
+    - Public Versus Private
+    - Conclusion
+    - TL;DRs
+- Part V. Conclusion
+  - Afterword
+- Index
+
+## 目次 (ja)
+
+目次 (en) の日本語訳。主張層の参照には使わない。
+
+- 推薦の言葉
+- まえがき
+- 第I部：テーゼ
+  - 第1章：ソフトウェアエンジニアリングとは何か？
+    - 時間と変化
+    - Hyrumの法則
+    - 例：ハッシュの順序
+    - なぜ「何も変わらない」を目指さないのか？
+    - 規模と効率
+    - 規模に対応できない方針
+    - 規模によく対応できる方針
+    - 例：コンパイラのアップグレード
+    - シフトレフト
+    - トレードオフとコスト
+    - 例：マーカー
+    - 意思決定への入力
+    - 例：分散ビルド
+    - 例：時間と規模のどちらを取るかの決定
+    - 決定の見直しと、間違いを犯すこと
+    - ソフトウェアエンジニアリングとプログラミング
+    - まとめ
+    - 要点まとめ
+- 第II部：文化
+  - 第2章：チームでうまく働くには
+    - 私のコードを隠すのを手伝って
+    - 天才神話
+    - 隠すことは有害である
+    - 早期発見
+    - バス係数
+    - 進捗のペース
+    - 要するに、隠すな
+    - すべてはチームのため
+    - 社会的相互作用の3つの柱
+    - なぜこれらの柱が重要なのか？
+    - 実践における謙虚さ、敬意、信頼
+    - 非難しないポストモーテムの文化
+    - Googleyであること
+    - まとめ
+    - 要点まとめ
+  - 第3章：知識共有
+    - 学ぶことの難しさ
+    - 考え方
+    - 土台づくり：心理的安全性
+    - メンターシップ
+    - 大規模な集団における心理的安全性
+    - 知識を育てる
+    - 質問する
+    - 文脈を理解する
+    - 質問を規模に対応させる：コミュニティに聞く
+    - グループチャット
+    - メーリングリスト
+    - YAQS：質問と回答のプラットフォーム
+    - 知識を規模に対応させる：教えられることは常にある
+    - オフィスアワー
+    - テックトークと講座
+    - ドキュメント
+    - コード
+    - 組織の知識を規模に対応させる
+    - 知識共有の文化を育てる
+    - 情報の正本となる出典を確立する
+    - 情報の輪の中にとどまる
+    - Readability：コードレビューを通じた標準化されたメンターシップ
+    - Readabilityプロセスとは何か？
+    - なぜこのプロセスがあるのか？
+    - まとめ
+    - 要点まとめ
+  - 第4章：公平性のためのエンジニアリング
+    - バイアスが既定である
+    - 多様性の必要性を理解する
+    - 多文化対応力を築く
+    - 多様性を行動に移せる形にする
+    - 単一のアプローチを拒む
+    - 確立されたプロセスに挑む
+    - 価値観と成果
+    - 好奇心を持ち続け、前へ進む
+    - まとめ
+    - 要点まとめ
+  - 第5章：チームを率いるには
+    - そしてその両方）
+    - エンジニアリングマネージャー
+    - テックリード
+    - テックリードマネージャー
+    - 個人貢献者の役割からリーダーシップの役割への移行
+    - 恐れるべきは……まあ、すべてだ
+    - サーバントリーダーシップ
+    - エンジニアリングマネージャー
+    - マネージャーは忌み言葉
+    - 今日のエンジニアリングマネージャー
+    - アンチパターン
+    - アンチパターン：言いなりの人を雇う
+    - アンチパターン：低パフォーマーを無視する
+    - アンチパターン：人間的な問題を無視する
+    - アンチパターン：みんなの友達になる
+    - アンチパターン：採用基準を妥協する
+    - アンチパターン：チームを子どものように扱う
+    - 良いパターン
+    - 自我を捨てる
+    - 禅の師になる
+    - 触媒になる
+    - 障害を取り除く
+    - 教師でありメンターである
+    - 明確な目標を設定する
+    - 正直である
+    - 幸福度を追跡する
+    - 予想外の質問
+    - その他のコツ
+    - 人は植物のようなもの
+    - 内発的動機づけと外発的動機づけ
+    - まとめ
+    - 要点まとめ
+  - 第6章：規模の中で率いる
+    - 常に決定し続ける
+    - 飛行機のたとえ話
+    - 視野を狭めるものを特定する
+    - 主要なトレードオフを特定する
+    - 決めてから、繰り返す
+    - 常に去り続ける
+    - あなたの使命：「自律運転」するチームを築く
+    - 問題空間を分割する
+    - 常に規模に対応し続ける
+    - 成功のサイクル
+    - 重要と緊急
+    - ボールを落とすことを学ぶ
+    - 自分のエネルギーを守る
+    - まとめ
+    - 要点まとめ
+  - 第7章：エンジニアリング生産性を測る
+    - なぜエンジニアリング生産性を測るべきなのか？
+    - トリアージ：そもそも測る価値があるのか？
+    - 目標とシグナルで意味のある指標を選ぶ
+    - 目標
+    - シグナル
+    - 指標
+    - データを使って指標を検証する
+    - 行動を起こし、結果を追跡する
+    - まとめ
+    - 要点まとめ
+- 第III部：プロセス
+  - 第8章：スタイルガイドとルール
+    - なぜルールがあるのか？
+    - ルールを作る
+    - 指針となる原則
+    - スタイルガイド
+    - ルールを変える
+    - プロセス
+    - スタイルの裁定者
+    - 例外
+    - ガイダンス
+    - ルールを適用する
+    - エラーチェッカー
+    - コードフォーマッター
+    - まとめ
+    - 要点まとめ
+  - 第9章：コードレビュー
+    - コードレビューの流れ
+    - Googleでコードレビューがどう機能するか
+    - コードレビューの利点
+    - コードの正しさ
+    - コードの理解
+    - コードの一貫性
+    - 心理的・文化的な利点
+    - 知識共有
+    - コードレビューのベストプラクティス
+    - 礼儀正しく、プロフェッショナルである
+    - 小さな変更を書く
+    - 良い変更説明を書く
+    - レビュアーを最小限に保つ
+    - 可能なところは自動化する
+    - コードレビューの種類
+    - グリーンフィールドのコードレビュー
+    - 振る舞いの変更、改善、最適化
+    - バグ修正とロールバック
+    - リファクタリングと大規模変更
+    - まとめ
+    - 要点まとめ
+  - 第10章：ドキュメント
+    - 何がドキュメントに当たるのか？
+    - なぜドキュメントが必要なのか？
+    - ドキュメントはコードのようなもの
+    - 読み手を知る
+    - 読み手の種類
+    - ドキュメントの種類
+    - リファレンスドキュメント
+    - デザインドキュメント
+    - チュートリアル
+    - 概念ドキュメント
+    - ランディングページ
+    - ドキュメントレビュー
+    - ドキュメントの考え方
+    - 誰が、何を、いつ、どこで、なぜ
+    - 始まり、中間、終わり
+    - 良いドキュメントのパラメータ
+    - ドキュメントを非推奨にする
+    - テクニカルライターが必要なのはいつか？
+    - まとめ
+    - 要点まとめ
+  - 第11章：テスト概観
+    - なぜテストを書くのか？
+    - Google Web Serverの物語
+    - 現代の開発の速度でのテスト
+    - 書く、実行する、反応する
+    - コードをテストする利点
+    - テストスイートを設計する
+    - テストのサイズ
+    - テストの範囲
+    - Beyoncéルール
+    - コードカバレッジについての注記
+    - Googleの規模でのテスト
+    - 大規模なテストスイートの落とし穴
+    - Googleにおけるテストの歴史
+    - オリエンテーション講座
+    - テスト認定「Test Certified」
+    - トイレでテスト「Testing on the Toilet」
+    - 今日のテスト文化
+    - 自動テストの限界
+    - まとめ
+    - 要点まとめ
+  - 第12章：ユニットテスト
+    - 保守性の重要さ
+    - 壊れやすいテストを防ぐ
+    - 変わらないテストを目指す
+    - 公開API経由でテストする
+    - 相互作用ではなく状態をテストする
+    - 明確なテストを書く
+    - テストを完全かつ簡潔にする
+    - メソッドではなく振る舞いをテストする
+    - テストにロジックを入れない
+    - 明確な失敗メッセージを書く
+    - テストとコード共有：DRYではなくDAMP
+    - 共有される値
+    - 共有されるセットアップ
+    - 共有されるヘルパーと検証
+    - テスト基盤を定義する
+    - まとめ
+    - 要点まとめ
+  - 第13章：テストダブル
+    - テストダブルがソフトウェア開発に与える影響
+    - Googleにおけるテストダブル
+    - 基本概念
+    - テストダブルの例
+    - 継ぎ目「Seams」
+    - モックフレームワーク
+    - テストダブルを使う技法
+    - フェイク「Faking」
+    - スタブ「Stubbing」
+    - 相互作用テスト
+    - 実実装
+    - 隔離より現実性を優先する
+    - 実実装を使うべきときをどう決めるか
+    - フェイク「Faking」
+    - なぜフェイクが重要なのか？
+    - フェイクはいつ書くべきか？
+    - フェイクの忠実度
+    - フェイクはテストされるべきである
+    - フェイクが利用できない場合にどうするか
+    - スタブ「Stubbing」
+    - スタブを使いすぎる危険
+    - スタブが適切なのはいつか？
+    - 相互作用テスト
+    - 相互作用テストより状態テストを優先する
+    - 相互作用テストが適切なのはいつか？
+    - 相互作用テストのベストプラクティス
+    - まとめ
+    - 要点まとめ
+  - 第14章：より大きなテスト
+    - より大きなテストとは何か？
+    - 忠実度
+    - ユニットテストによくある隙間
+    - なぜより大きなテストを持たないのか？
+    - Googleにおけるより大きなテスト
+    - より大きなテストと時間
+    - Googleの規模におけるより大きなテスト
+    - 大きなテストの構造
+    - テスト対象システム
+    - テストデータ
+    - 検証
+    - より大きなテストの種類
+    - 相互作用する1つ以上のバイナリの機能テスト
+    - ブラウザとデバイスのテスト
+    - 性能、負荷、ストレステスト
+    - デプロイ設定のテスト
+    - 探索的テスト
+    - A/B差分回帰テスト
+    - 受け入れテスト「UAT」
+    - Proberとカナリア分析
+    - 災害復旧とカオスエンジニアリング
+    - ユーザー評価
+    - 大きなテストと開発者のワークフロー
+    - 大きなテストを作成する
+    - 大きなテストを実行する
+    - 大きなテストを所有する
+    - まとめ
+    - 要点まとめ
+  - 第15章：非推奨化
+    - なぜ非推奨にするのか？
+    - なぜ非推奨化はこれほど難しいのか？
+    - 設計段階での非推奨化
+    - 非推奨化の種類
+    - 助言的な非推奨化
+    - 強制的な非推奨化
+    - 非推奨化の警告
+    - 非推奨化プロセスを管理する
+    - プロセスの所有者
+    - マイルストーン
+    - 非推奨化のツール群
+    - まとめ
+    - 要点まとめ
+- 第IV部：ツール
+  - 第16章：バージョン管理とブランチ管理
+    - バージョン管理とは何か？
+    - なぜバージョン管理が重要なのか？
+    - 集中型VCSと分散型VCS
+    - 正本「Source of Truth」
+    - バージョン管理と依存関係管理
+    - ブランチ管理
+    - 作業中のものはブランチに似ている
+    - 開発ブランチ
+    - リリースブランチ
+    - Googleにおけるバージョン管理
+    - 1つのバージョン
+    - シナリオ：利用可能な複数のバージョン
+    - 「1バージョン」ルール
+    - ほぼ）長寿命ブランチなし
+    - リリースブランチはどうなのか？
+    - モノレポ「Monorepo」
+    - バージョン管理の未来
+    - まとめ
+    - 要点まとめ
+  - 第17章：コード検索
+    - コード検索UI
+    - Googlerはコード検索をどう使うか？
+    - どこで？
+    - 何を？
+    - どうやって？
+    - なぜ？
+    - 誰が、いつ？
+    - なぜ別のWebツールなのか？
+    - 規模
+    - セットアップ不要のグローバルなコード表示
+    - 特化
+    - 他の開発者ツールとの統合
+    - APIの公開
+    - 規模が設計に与える影響
+    - 検索クエリの遅延
+    - インデックスの遅延
+    - Googleの実装
+    - 検索インデックス
+    - ランキング
+    - 選ばれたトレードオフ
+    - 完全性：HEAD時点のリポジトリ
+    - 完全性：すべての結果と最も関連性の高い結果
+    - 完全性：HEADとブランチと全履歴とワークスペース
+    - 表現力：トークンと部分文字列とRegex
+    - まとめ
+    - 要点まとめ
+  - 第18章：ビルドシステムとビルドの考え方
+    - ビルドシステムの目的
+    - ビルドシステムがないと何が起こるか？
+    - でも、必要なのはコンパイラだけだ！
+    - シェルスクリプトが救世主？
+    - 現代のビルドシステム
+    - すべては依存関係次第
+    - タスクベースのビルドシステム
+    - アーティファクトベースのビルドシステム
+    - 分散ビルド
+    - 時間、規模、トレードオフ
+    - モジュールと依存関係を扱う
+    - 細粒度モジュールと1:1:1ルールを使う
+    - モジュールの可視性を最小化する
+    - 依存関係を管理する
+    - まとめ
+    - 要点まとめ
+  - 第19章：Critique：Googleのコードレビューツール
+    - コードレビューツール群の原則
+    - コードレビューの流れ
+    - 通知
+    - ステージ1：変更を作成する
+    - 差分表示「Diffing」
+    - 分析結果
+    - 緊密なツール統合
+    - ステージ2：レビューを依頼する
+    - ステージ3と4：変更を理解し、コメントする
+    - コメントすること
+    - 変更の状態を理解する
+    - 変更にスコアを付ける）
+    - ステージ6：変更をコミットする
+    - コミット後：履歴を追跡する
+    - まとめ
+    - 要点まとめ
+  - 第20章：静的解析
+    - 効果的な静的解析の特性
+    - スケーラビリティ
+    - 使いやすさ
+    - 静的解析を機能させるための主要な教訓
+    - 開発者の幸福に焦点を当てる
+    - 静的解析を開発者の中核ワークフローの一部にする
+    - ユーザーが貢献できるようにする
+    - Tricorder：Googleの静的解析プラットフォーム
+    - 統合されたツール
+    - 統合されたフィードバック経路
+    - 提案される修正
+    - プロジェクトごとのカスタマイズ
+    - 提出前チェック「Presubmit」
+    - コンパイラとの統合
+    - コードの編集・閲覧中の解析
+    - まとめ
+    - 要点まとめ
+  - 第21章：依存関係管理
+    - なぜ依存関係管理はこれほど難しいのか？
+    - 競合する要件とダイヤモンド依存
+    - 依存関係を取り込む
+    - 互換性の約束
+    - 取り込む際の考慮事項
+    - Googleが依存関係の取り込みをどう扱うか
+    - 理論上の依存関係管理
+    - 別名、静的依存モデル）
+    - セマンティックバージョニング
+    - バンドル配布モデル
+    - HEADで生きる「Live at Head」
+    - SemVerの限界
+    - SemVerは制約しすぎるかもしれない
+    - SemVerは約束しすぎるかもしれない
+    - 動機
+    - 最小バージョン選択
+    - では、SemVerは機能するのか？
+    - 無限のリソースがある場合の依存関係管理
+    - 依存関係を公開する
+    - まとめ
+    - 要点まとめ
+  - 第22章：大規模変更
+    - 大規模変更とは何か？
+    - LSCを扱うのは誰か？
+    - アトミックな変更への障壁
+    - 技術的な制約
+    - マージ競合
+    - 幽霊の出る墓場を作らない
+    - 異種混在性
+    - テスト
+    - コードレビュー
+    - LSC基盤
+    - 方針と文化
+    - コードベースへの洞察
+    - 変更管理
+    - テスト
+    - 言語サポート
+    - LSCプロセス
+    - 認可
+    - 変更の作成
+    - シャーディングと提出
+    - 後片付け
+    - まとめ
+    - 要点まとめ
+  - 第23章：継続的インテグレーション
+    - CIの概念
+    - 速いフィードバックループ
+    - 自動化
+    - 継続的テスト
+    - CIの課題
+    - 密閉型テスト「Hermetic Testing」
+    - GoogleにおけるCI
+    - CI事例研究：Google Takeout
+    - でも、CIを導入する余裕がない
+    - まとめ
+    - 要点まとめ
+  - 第24章：継続的デリバリー
+    - Googleにおける継続的デリバリーの慣用形
+    - 速度はチームスポーツ：デプロイを扱いやすい断片に分割する方法
+    - 変更を隔離して評価する：フラグで機能を守る「Flag-Guarding」
+    - 俊敏さを目指す：リリーストレインを設定する
+    - 完璧なバイナリはない
+    - リリース期限を守る
+    - 品質とユーザー重視：使われるものだけを出荷する
+    - シフトレフト：データに基づく決定をより早く行う
+    - チーム文化を変える：デプロイに規律を組み込む
+    - まとめ
+    - 要点まとめ
+  - 第25章：サービスとしてのコンピュート
+    - コンピュート環境を飼いならす
+    - トイル「toil」の自動化
+    - コンテナ化とマルチテナンシー
+    - 要約
+    - マネージドコンピュート向けにソフトウェアを書く
+    - 障害を前提に設計する
+    - バッチとサービング
+    - 状態を管理する
+    - サービスに接続する
+    - 一度きりのコード
+    - 時間と規模の中でのCaaS
+    - 抽象化としてのコンテナ
+    - すべてを統べる1つのサービス
+    - 提出された設定
+    - コンピュートサービスを選ぶ
+    - 集中化とカスタマイズ
+    - 抽象化のレベル：サーバーレス
+    - 公開と非公開
+    - まとめ
+    - 要点まとめ
+- 第V部：結論
+  - あとがき
+- 索引
+
+### 注記
+
+注記: 印刷版目次は章内の見出しを階層（節／小節）で区別せず平坦に並べるため、章の下に平坦に並べた。小節レベルの階層は目次からは判別できない。第19章「Stage 6: Commiting a Change」は目次出典の綴りのまま（原文ママ）。
+
+## 章ごとの主張要約
+
+章への対応付けが確認できた章だけ要約する。対応付けが無い章は（未確認）とし、抽出器が処理する。
+
+### 推薦の言葉
+
+（未確認）
+
+### まえがき
+
+（未確認）
+
+### 第I部：テーゼ
+
+（未確認）
+
+### 第II部：文化
+
+（未確認）
+
+### 第III部：プロセス
+
+（未確認）
+
+### 第IV部：ツール
+
+（未確認）
+
+### 第V部：結論
+
+（未確認）
+
+### 索引
+
+（未確認）

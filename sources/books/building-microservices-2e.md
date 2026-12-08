@@ -1,0 +1,1112 @@
+---
+id: building-microservices-2e
+status: undecided
+confirmed_on: 2026-12-08
+editions:
+  - lang: en
+    edition: 2
+    title: "Building Microservices: Designing Fine-Grained Systems"
+    authors: ["Sam Newman"]
+    publisher: "O'Reilly Media"
+    year: 2021
+    reference: true
+    formats:
+      - format: print
+        isbn: "9781492034025"
+      - format: ebook
+        isbn: "9781492033974"
+  - lang: ja
+    edition: null
+    based_on_edition: 2
+    title: "マイクロサービスアーキテクチャ 第2版"
+    authors: ["Sam Newman"]
+    publisher: "オライリー・ジャパン"
+    year: 2022
+    reference: false
+    formats:
+      - format: print
+        isbn: "9784814400010"
+---
+
+# Building Microservices: Designing Fine-Grained Systems (2nd Edition)
+
+## 概要
+
+マイクロサービスアーキテクチャを、境界の切り方や通信といった基礎から、ビルド・デプロイ・テスト・可観測性・セキュリティ・レジリエンス・スケーリングといった実装・運用の各論まで、ソフトウェアデリバリ全体への影響として俯瞰する本である。技術面だけでなく、UI の所有モデル、チームと組織構造、進化的アーキテクトの役割といった人と組織の面にも一つの部を割いている。第2版は第1版の全面改稿で、コンテナ／Kubernetes、サーバレス、UI などの話題が拡充されている。
+
+## 判定
+
+Software Architecture: The Hard Parts とどちらか一方を再判定するため保留した（2026-11-19 判定）。目次を読んでから判断する（2026-12-08）。
+
+## 書誌メモ
+
+書誌情報は2026-12-08に出版社ページ等で確認した。
+電子版ISBNが複数あり、形式（EPUB／PDF／Kindle等）との対応は未確認：9781492033974（formats の電子版とした主ISBN）、9781492033981、9781492033998。O'Reilly公式プレビューのURLに含まれる9781492034018も、紙・電子のどの形式に対応するかは未確認で、主ISBNには採用していない。
+日本語版の発行日は、既知情報の2022-11-30とオライリー・ジャパン公式ページの表示2022年12月02日との間に食い違いがあり、未解消である（図書館書誌は2022.11）。
+節見出しは、電子書籍目次（Schweitzer）と日本語版公式目次の節番号・見出し順序を対応付けて確認した。O'Reilly公式プレビューは章冒頭のみ公開のため全節の確認には使えておらず、表記ゆれの可能性がある（例："The Cloud Native Computing Federation" の Federation 表記、"Infrastructure as Code (IAC)" の大文字表記、Chapter 6 の "Distributed Transactions—Two-Phase Commits" のダッシュ表記）。
+出典: https://www.oreilly.com/library/view/building-microservices-2nd/9781492034018/
+出典: https://www.oreilly.com/library/view/building-microservices-2nd/9781492034018/ch02.html
+出典: https://www.oreilly.com/library/view/building-microservices-2nd/9781492034018/ix01.html
+出典: https://samnewman.io/books/building_microservices_2nd_edition/?ref=jamesridgway.co.uk
+出典: https://www.oreilly.co.jp/books/9784814400010/
+出典: https://www.schweitzer-online.de/ebook/Newman/Building-Microservices/9781492033998/A62091308/
+出典: https://www.vitalsource.com/products/building-microservices-sam-newman-v9781492033974
+出典: https://www.google.ca/books/edition/_/MTClswEACAAJ?sa=X&ved=2ahUKEwiEtaGE9J2YAxVyC3kGHR5NEAsQre8FegQIEhAG
+出典: https://www.google.nl/books/edition/Building_Microservices/ZvM5EAAAQBAJ?sa=X&ved=2ahUKEwiG0J2ks4GXAxWSEFkFHWhRLPEQiqUDegQIGBAC
+出典: https://blackwells.co.uk/bookshop/product/Building-Microservices-by-Sam-Newman/9781492034025
+
+## 目次 (en)
+
+英語第2版（O'Reilly Media, 2021）の目次。英語見出しは電子書籍目次（Schweitzer）で確認し、階層は日本語版公式目次の節番号と対応付けて付け、章題は著者サイトとO'Reilly公式プレビューでも照合した。
+
+- Preface
+  - Who Should Read This Book
+  - Why I Wrote This Book
+  - What's Changed Since the First Edition?
+  - Navigating This Book
+    - Part I, "Foundation"
+    - Part II, "Implementation"
+    - Part III, "People"
+  - Conventions Used in This Book
+  - O'Reilly Online Learning
+  - How to Contact Us
+- Acknowledgments
+- Part I. Foundation
+  - Chapter 1. What Are Microservices?
+    - Microservices at a Glance
+    - Key Concepts of Microservices
+      - Independent Deployability
+      - Modeled Around a Business Domain
+      - Owning Their Own State
+      - Size
+      - Flexibility
+      - Alignment of Architecture and Organization
+    - The Monolith
+      - The Single-Process Monolith
+      - The Modular Monolith
+      - The Distributed Monolith
+      - Monoliths and Delivery Contention
+      - Advantages of Monoliths
+    - Enabling Technology
+      - Log Aggregation and Distributed Tracing
+      - Containers and Kubernetes
+      - Streaming
+      - Public Cloud and Serverless
+    - Advantages of Microservices
+      - Technology Heterogeneity
+      - Robustness
+      - Scaling
+      - Ease of Deployment
+      - Organizational Alignment
+      - Composability
+    - Microservice Pain Points
+      - Developer Experience
+      - Technology Overload
+      - Cost
+      - Reporting
+      - Monitoring and Troubleshooting
+      - Security
+      - Testing
+      - Latency
+      - Data Consistency
+    - Should I Use Microservices?
+      - Whom They Might Not Work For
+      - Where They Work Well
+    - Summary
+  - Chapter 2. How to Model Microservices
+    - Introducing MusicCorp
+    - What Makes a Good Microservice Boundary?
+      - Information Hiding
+      - Cohesion
+      - Coupling
+      - The Interplay of Coupling and Cohesion
+    - Types of Coupling
+      - Domain Coupling
+      - Pass-Through Coupling
+      - Common Coupling
+      - Content Coupling
+    - Just Enough Domain-Driven Design
+      - Ubiquitous Language
+      - Aggregate
+      - Bounded Context
+      - Mapping Aggregates and Bounded Contexts to Microservices
+      - Event Storming
+    - The Case for Domain-Driven Design for Microservices
+    - Alternatives to Business Domain Boundaries
+      - Volatility
+      - Data
+      - Technology
+      - Organizational
+    - Mixing Models and Exceptions
+    - Summary
+  - Chapter 3. Splitting the Monolith
+    - Have a Goal
+    - Incremental Migration
+    - The Monolith Is Rarely the Enemy
+      - The Dangers of Premature Decomposition
+    - What to Split First?
+    - Decomposition by Layer
+      - Code First
+      - Data First
+    - Useful Decompositional Patterns
+      - Strangler Fig Pattern
+      - Parallel Run
+      - Feature Toggle
+    - Data Decomposition Concerns
+      - Performance
+      - Data Integrity
+      - Transactions
+      - Tooling
+      - Reporting Database
+    - Summary
+  - Chapter 4. Microservice Communication Styles
+    - From In-Process to Inter-Process
+      - Performance
+      - Changing Interfaces
+      - Error Handling
+    - Technology for Inter-Process Communication: So Many Choices
+    - Styles of Microservice Communication
+      - Mix and Match
+    - Pattern: Synchronous Blocking
+      - Advantages
+      - Disadvantages
+      - Where to Use It
+    - Pattern: Asynchronous Nonblocking
+      - Advantages
+      - Disadvantages
+      - Where to Use It
+    - Pattern: Communication Through Common Data
+      - Implementation
+      - Advantages
+      - Disadvantages
+      - Where to Use It
+    - Pattern: Request-Response Communication
+      - Implementation: Synchronous Versus Asynchronous
+      - Where to Use It
+    - Pattern: Event-Driven Communication
+      - Implementation
+      - What's in an Event?
+      - Where to Use It
+    - Proceed with Caution
+    - Summary
+- Part II. Implementation
+  - Chapter 5. Implementing Microservice Communication
+    - Looking for the Ideal Technology
+      - Make Backward Compatibility Easy
+      - Make Your Interface Explicit
+      - Keep Your APIs Technology Agnostic
+      - Make Your Service Simple for Consumers
+      - Hide Internal Implementation Detail
+    - Technology Choices
+      - Remote Procedure Calls
+      - REST
+      - GraphQL
+      - Message Brokers
+    - Serialization Formats
+      - Textual Formats
+      - Binary Formats
+    - Schemas
+      - Structural Versus Semantic Contract Breakages
+      - Should You Use Schemas?
+    - Handling Change Between Microservices
+    - Avoiding Breaking Changes
+      - Expansion Changes
+      - Tolerant Reader
+      - Right Technology
+      - Explicit Interface
+      - Catch Accidental Breaking Changes Early
+    - Managing Breaking Changes
+      - Lockstep Deployment
+      - Coexist Incompatible Microservice Versions
+      - Emulate the Old Interface
+      - Which Approach Do I Prefer?
+      - The Social Contract
+      - Tracking Usage
+      - Extreme Measures
+    - DRY and the Perils of Code Reuse in a Microservice World
+      - Sharing Code via Libraries
+    - Service Discovery
+      - Domain Name System (DNS)（ドメインネームシステム
+      - Dynamic Service Registries
+      - Don't Forget the Humans!
+    - Service Meshes and API Gateways
+      - API Gateways
+      - Service Meshes
+      - What About Other Protocols?
+    - Documenting Services
+      - Explicit Schemas
+      - The Self-Describing System
+    - Summary
+  - Chapter 6. Workflow
+    - Database Transactions
+      - ACID Transactions
+      - Still ACID, but Lacking Atomicity?
+    - Distributed Transactions—Two-Phase Commits
+    - Distributed Transactions—Just Say No
+    - Sagas
+      - Saga Failure Modes
+      - Implementing Sagas
+      - Sagas Versus Distributed Transactions
+    - Summary
+  - Chapter 7. Build
+    - A Brief Introduction to Continuous Integration
+      - Are You Really Doing CI?
+      - Branching Models
+    - Build Pipelines and Continuous Delivery
+      - Tooling
+      - Trade-Offs and Environments
+      - Artifact Creation
+    - Mapping Source Code and Builds to Microservices
+      - One Giant Repo, One Giant Build
+      - Pattern: One Repository per Microservice (aka Multirepo)（パターン：マイクロサービスごとに1つのリポジトリ
+      - Pattern: Monorepo
+      - Which Approach Would I Use?
+    - Summary
+  - Chapter 8. Deployment
+    - From Logical to Physical
+      - Multiple Instances
+      - The Database
+      - Environments
+    - Principles of Microservice Deployment
+      - Isolated Execution
+      - Focus on Automation
+      - Infrastructure as Code (IAC)（Infrastructure as Code
+      - Zero-Downtime Deployment
+      - Desired State Management
+    - Deployment Options
+      - Physical Machines
+      - Virtual Machines
+      - Containers
+      - Application Containers
+      - Platform as a Service (PaaS)（Platform as a Service
+      - Function as a Service (FaaS)（Function as a Service
+    - Which Deployment Option Is Right for You?
+    - Kubernetes and Container Orchestration
+      - The Case for Container Orchestration
+      - A Simplified View of Kubernetes Concepts
+      - Multitenancy and Federation
+      - The Cloud Native Computing Federation
+      - Platforms and Portability
+      - Helm, Operators, and CRDs, Oh My!
+      - And Knative
+      - The Future
+      - Should You Use It?
+    - Progressive Delivery
+      - Separating Deployment from Release
+      - On to Progressive Delivery
+      - Feature Toggles
+      - Canary Release
+      - Parallel Run
+    - Summary
+  - Chapter 9. Testing
+    - Types of Tests
+    - Test Scope
+      - Unit Tests
+      - Service Tests
+      - End-to-End Tests
+      - Trade-Offs
+    - Implementing Service Tests
+      - Mocking or Stubbing
+      - A Smarter Stub Service
+    - Implementing (Those Tricky) End-to-End Tests（
+      - Flaky and Brittle Tests
+      - Who Writes These End-to-End Tests?
+      - How Long Should End-to-End Tests Run?
+      - The Great Pile-Up
+      - The Metaversion
+      - Lack of Independent Testability
+    - Should You Avoid End-to-End Tests?
+      - Contract Tests and Consumer-Driven Contracts (CDCs)（契約テストとコンシューマ駆動契約
+      - The Final Word
+    - Developer Experience
+    - From Preproduction to In-Production Testing
+      - Types of In-Production Testing
+      - Making Testing in Production Safe
+      - Mean Time to Repair over Mean Time Between Failures?
+    - Cross-Functional Testing
+      - Performance Tests
+      - Robustness Tests
+    - Summary
+  - Chapter 10. From Monitoring to Observability
+    - Disruption, Panic, and Confusion
+    - Single Microservice, Single Server
+    - Single Microservice, Multiple Servers
+    - Multiple Services, Multiple Servers
+    - Observability Versus Monitoring
+      - The Pillars of Observability? Not So Fast
+    - Building Blocks for Observability
+      - Log Aggregation
+      - Metrics Aggregation
+      - Distributed Tracing
+      - Are We Doing OK?
+      - Alerting
+      - Semantic Monitoring
+      - Testing in Production
+    - Standardization
+    - Selecting Tools
+      - Democratic
+      - Easy to Integrate
+      - Provide Context
+      - Real-Time
+      - Suitable for Your Scale
+    - The Expert in the Machine
+    - Getting Started
+    - Summary
+  - Chapter 11. Security
+    - Core Principles
+      - Principle of Least Privilege
+      - Defense in Depth
+      - Automation
+      - Build Security into the Delivery Process
+    - The Five Functions of Cybersecurity
+      - Identify
+      - Protect
+      - Detect
+      - Respond
+      - Recover
+    - Foundations of Application Security
+      - Credentials
+      - Patching
+      - Backups
+      - Rebuild
+    - Implicit Trust Versus Zero Trust
+      - Implicit Trust
+      - Zero Trust
+      - It's a Spectrum
+    - Securing Data
+      - Data in Transit
+      - Data at Rest
+    - Authentication and Authorization
+      - Service-to-Service Authentication
+      - Human Authentication
+      - Common Single Sign-On Implementations
+      - Single Sign-On Gateway
+      - Fine-Grained Authorization
+      - The Confused Deputy Problem
+      - Centralized, Upstream Authorization
+      - Decentralizing Authorization
+      - JSON Web Tokens
+    - Summary
+  - Chapter 12. Resiliency
+    - What Is Resiliency?
+      - Robustness
+      - Rebound
+      - Graceful Extensibility
+      - Sustained Adaptability
+      - And Microservice Architecture
+    - Failure Is Everywhere
+    - How Much Is Too Much?
+    - Degrading Functionality
+    - Stability Patterns
+      - Time-Outs
+      - Retries
+      - Bulkheads
+      - Circuit Breakers
+      - Isolation
+      - Redundancy
+      - Middleware
+      - Idempotency
+    - Spreading Your Risk
+    - CAP Theorem
+      - Sacrificing Consistency
+      - Sacrificing Availability
+      - Sacrificing Partition Tolerance?
+      - AP or CP?
+      - It's Not All or Nothing
+      - And the Real World
+    - Chaos Engineering
+      - Game Days
+      - Production Experiments
+      - From Robustness to Beyond
+    - Blame
+    - Summary
+  - Chapter 13. Scaling
+    - The Four Axes of Scaling
+      - Vertical Scaling
+      - Horizontal Duplication
+      - Data Partitioning
+      - Functional Decomposition
+    - Combining Models
+    - Start Small
+    - Caching
+      - For Performance
+      - For Scale
+      - For Robustness
+      - Where to Cache
+      - Invalidation
+      - The Golden Rule of Caching
+      - Freshness Versus Optimization
+      - Cache Poisoning: A Cautionary Tale
+    - Autoscaling
+    - Starting Again
+    - Summary
+- Part III. People
+  - Chapter 14. User Interfaces
+    - Toward Digital
+    - Ownership Models
+      - Drivers for Dedicated Frontend Teams
+    - Toward Stream-Aligned Teams
+      - Sharing Specialists
+      - Ensuring Consistency
+      - Working Through Technical Challenges
+    - Pattern: Monolithic Frontend
+      - When to Use It
+    - Pattern: Micro Frontends
+      - Implementation
+      - When to Use It
+    - Pattern: Page-Based Decomposition
+      - Where to Use It
+    - Pattern: Widget-Based Decomposition
+      - Implementation
+      - When to Use It
+    - Constraints
+    - Pattern: Central Aggregating Gateway
+      - Ownership
+      - Different Types of User Interfaces
+      - Multiple Concerns
+      - When to Use It
+    - Pattern: Backend for Frontend (BFF)（パターン：Backend for Frontend
+      - How Many BFFs?
+      - Reuse and BFFs
+      - BFFs for Desktop Web and Beyond
+      - When to Use
+    - GraphQL
+    - A Hybrid Approach
+    - Summary
+  - Chapter 15. Organizational Structures
+    - Loosely Coupled Organizations
+    - Conway's Law
+      - Evidence
+    - Team Size
+    - Understanding Conway's Law
+    - Small Teams, Large Organization
+    - On Autonomy
+    - Strong Versus Collective Ownership
+      - Strong Ownership
+      - Collective Ownership
+      - At a Team Level Versus an Organizational Level
+      - Balancing Models
+    - Enabling Teams
+      - Communities of Practice
+      - The Platform
+    - Shared Microservices
+      - Too Hard to Split
+      - Cross-Cutting Changes
+      - Delivery Bottlenecks
+    - Internal Open Source
+      - Role of the Core Committers
+      - Maturity
+      - Tooling
+    - Pluggable, Modular Microservices
+      - Change Reviews
+    - The Orphaned Service
+    - Case Study: realestate.com.au
+    - Geographical Distribution
+    - Conway's Law in Reverse
+    - People
+    - Summary
+  - Chapter 16. The Evolutionary Architect
+    - What's in a Name?
+    - What Is Software Architecture?
+    - Making Change Possible
+    - An Evolutionary Vision for the Architect
+    - Defining System Boundaries
+    - A Social Construct
+    - Habitability
+    - A Principled Approach
+      - Strategic Goals
+      - Principles
+      - Practices
+      - Combining Principles and Practices
+      - A Real-World Example
+    - Guiding an Evolutionary Architecture
+    - Architecture in a Stream-Aligned Organization
+    - Building a Team
+    - The Required Standard
+      - Monitoring
+      - Interfaces
+      - Architectural Safety
+    - Governance and the Paved Road
+      - Exemplars
+      - Tailored Microservice Template
+      - The Paved Road at Scale
+    - Technical Debt
+    - Exception Handling
+    - Summary
+- Afterword: Bringing It All Together
+  - What Are Microservices?
+  - Moving to Microservices
+  - Communication Styles
+  - Workflow
+  - Build
+  - Deployment
+  - Testing
+  - Monitoring and Observability
+  - Security
+  - Resiliency
+  - Scaling
+  - User Interfaces
+  - Organization
+  - Architecture
+  - Further Reading
+  - Looking Forward
+  - Final Words
+- Bibliography
+- Glossary
+- Index
+- About the Author
+- Colophon
+
+## 目次 (ja)
+
+目次 (en) の日本語訳。主張層の参照には使わない。
+
+- まえがき
+  - 本書を読むべき人
+  - 本書を書いた理由
+  - 第1版から何が変わったか？
+  - 本書の読み方
+    - 第I部「基礎」
+    - 第II部「実装」
+    - 第III部「人」
+  - 本書で使う表記規則
+  - O'Reilly Online Learning
+  - 連絡方法
+- 謝辞
+- 第I部 基礎
+  - 第1章 マイクロサービスとは何か？
+    - マイクロサービスを一目で見る
+    - マイクロサービスの主要概念
+      - 独立したデプロイ可能性
+      - ビジネスドメインを中心にモデル化する
+      - 自らの状態を所有する
+      - サイズ
+      - 柔軟性
+      - アーキテクチャと組織の整合
+    - モノリス
+      - 単一プロセスのモノリス
+      - モジュラーモノリス
+      - 分散モノリス
+      - モノリスとデリバリの競合
+      - モノリスの利点
+    - 可能にする技術
+      - ログ集約と分散トレーシング
+      - コンテナとKubernetes
+      - ストリーミング
+      - パブリッククラウドとサーバレス
+    - マイクロサービスの利点
+      - 技術の多様性
+      - 堅牢性
+      - スケーリング
+      - デプロイの容易さ
+      - 組織との整合
+      - 組み合わせ可能性
+    - マイクロサービスの痛点
+      - 開発者体験
+      - 技術の過負荷
+      - コスト
+      - レポート作成
+      - 監視とトラブルシューティング
+      - セキュリティ
+      - テスト
+      - レイテンシ
+      - データ整合性
+    - マイクロサービスを使うべきか？
+      - 向いていない可能性がある人たち
+      - うまく機能する場面
+    - まとめ
+  - 第2章 マイクロサービスをどうモデル化するか
+    - MusicCorpの紹介
+    - 良いマイクロサービスの境界とは何か？
+      - 情報隠蔽
+      - 凝集性
+      - 結合
+      - 結合と凝集性の相互作用
+    - 結合の種類
+      - ドメイン結合
+      - パススルー結合
+      - 共通結合
+      - 内容結合
+    - ちょうど十分なドメイン駆動設計
+      - ユビキタス言語
+      - 集約
+      - 境界づけられたコンテキスト
+      - 集約と境界づけられたコンテキストをマイクロサービスに対応付ける
+      - イベントストーミング
+    - マイクロサービスにドメイン駆動設計を使う根拠
+    - ビジネスドメインによる境界の代替案
+      - 揮発性
+      - データ
+      - 技術
+      - 組織
+    - モデルの混合と例外
+    - まとめ
+  - 第3章 モノリスを分割する
+    - 目標を持つ
+    - 段階的な移行
+    - モノリスはめったに敵ではない
+      - 早すぎる分解の危険
+    - 最初に何を分割するか？
+    - レイヤによる分解
+      - コードを先に
+      - データを先に
+    - 役立つ分解パターン
+      - ストラングラーフィグパターン
+      - 並行稼働
+      - フィーチャートグル
+    - データ分解における懸念
+      - 性能
+      - データの完全性
+      - トランザクション
+      - ツール
+      - レポート用データベース
+    - まとめ
+  - 第4章 マイクロサービスの通信スタイル
+    - プロセス内からプロセス間へ
+      - 性能
+      - インターフェイスの変更
+      - エラー処理
+    - プロセス間通信の技術：選択肢の多さ
+    - マイクロサービス通信のスタイル
+      - 組み合わせて使う
+    - パターン：同期ブロッキング
+      - 利点
+      - 欠点
+      - どこで使うか
+    - パターン：非同期ノンブロッキング
+      - 利点
+      - 欠点
+      - どこで使うか
+    - パターン：共通データを介した通信
+      - 実装
+      - 利点
+      - 欠点
+      - どこで使うか
+    - パターン：リクエスト・レスポンス通信
+      - 実装：同期対非同期
+      - どこで使うか
+    - パターン：イベント駆動通信
+      - 実装
+      - イベントには何が含まれるか？
+      - どこで使うか
+    - 慎重に進める
+    - まとめ
+- 第II部 実装
+  - 第5章 マイクロサービス通信を実装する
+    - 理想の技術を探す
+      - 後方互換性を容易にする
+      - インターフェイスを明示的にする
+      - APIを技術非依存に保つ
+      - 利用者にとってサービスをシンプルにする
+      - 内部の実装詳細を隠す
+    - 技術の選択肢
+      - リモートプロシージャコール
+      - REST
+      - GraphQL
+      - メッセージブローカー
+    - シリアライズ形式
+      - テキスト形式
+      - バイナリ形式
+    - スキーマ
+      - 構造的な契約破壊対意味的な契約破壊
+      - スキーマを使うべきか？
+    - マイクロサービス間の変更への対処
+    - 破壊的変更を避ける
+      - 拡張による変更
+      - 寛容な読み手
+      - 適切な技術
+      - 明示的なインターフェイス
+      - 意図しない破壊的変更を早期に捕捉する
+    - 破壊的変更を管理する
+      - 足並みをそろえたデプロイ
+      - 互換性のないマイクロサービスのバージョンを共存させる
+      - 旧インターフェイスをエミュレートする
+      - どのアプローチを好むか？
+      - 社会的な契約
+      - 利用状況を追跡する
+      - 極端な手段
+    - DRYとマイクロサービスの世界におけるコード再利用の危険
+      - ライブラリを介してコードを共有する
+    - サービスディスカバリ
+      - DNS）
+      - 動的なサービスレジストリ
+      - 人間を忘れるな！
+    - サービスメッシュとAPIゲートウェイ
+      - APIゲートウェイ
+      - サービスメッシュ
+      - 他のプロトコルはどうするか？
+    - サービスを文書化する
+      - 明示的なスキーマ
+      - 自己記述するシステム
+    - まとめ
+  - 第6章 ワークフロー
+    - データベーストランザクション
+      - ACIDトランザクション
+      - 依然としてACIDだが、原子性を欠く？
+    - 分散トランザクション——2フェーズコミット
+    - 分散トランザクション——ただノーと言おう
+    - サーガ
+      - サーガの故障モード
+      - サーガを実装する
+      - サーガ対分散トランザクション
+    - まとめ
+  - 第7章 ビルド
+    - 継続的インテグレーションの簡単な紹介
+      - 本当にCIをしているか？
+      - ブランチモデル
+    - ビルドパイプラインと継続的デリバリ
+      - ツール
+      - トレードオフと環境
+      - アーティファクトの作成
+    - ソースコードとビルドをマイクロサービスに対応付ける
+      - 1つの巨大なリポジトリ、1つの巨大なビルド
+      - マルチリポジトリ）
+      - パターン：モノリポジトリ
+      - どのアプローチを使うか？
+    - まとめ
+  - 第8章 デプロイ
+    - 論理から物理へ
+      - 複数のインスタンス
+      - データベース
+      - 環境
+    - マイクロサービスデプロイの原則
+      - 分離された実行
+      - 自動化に注力する
+      - IAC）
+      - ダウンタイムゼロのデプロイ
+      - 望ましい状態の管理
+    - デプロイの選択肢
+      - 物理マシン
+      - 仮想マシン
+      - コンテナ
+      - アプリケーションコンテナ
+      - PaaS）
+      - FaaS）
+    - どのデプロイの選択肢が適しているか？
+    - Kubernetesとコンテナオーケストレーション
+      - コンテナオーケストレーションを使う根拠
+      - Kubernetesの概念を単純化して見る
+      - マルチテナンシーとフェデレーション
+      - The Cloud Native Computing Federation
+      - プラットフォームと移植性
+      - Helm、Operator、CRD、ああ！
+      - そしてKnative
+      - 将来
+      - 使うべきか？
+    - プログレッシブデリバリ
+      - デプロイとリリースを分ける
+      - プログレッシブデリバリへ進む
+      - フィーチャートグル
+      - カナリアリリース
+      - 並行稼働
+    - まとめ
+  - 第9章 テスト
+    - テストの種類
+    - テストの範囲
+      - ユニットテスト
+      - サービステスト
+      - エンドツーエンドテスト
+      - トレードオフ
+    - サービステストを実装する
+      - モックかスタブか
+      - より賢いスタブサービス
+    - 厄介な）エンドツーエンドテストを実装する
+      - 不安定で壊れやすいテスト
+      - 誰がこれらのエンドツーエンドテストを書くのか？
+      - エンドツーエンドテストはどれくらい実行すべきか？
+      - 大きな積み重なり
+      - メタバージョン
+      - 独立したテスト可能性の欠如
+    - エンドツーエンドテストを避けるべきか？
+      - CDC）
+      - 最後に
+    - 開発者体験
+    - 本番前テストから本番中テストへ
+      - 本番中テストの種類
+      - 本番環境でのテストを安全にする
+      - 平均故障間隔より平均修復時間を？
+    - 横断的なテスト
+      - 性能テスト
+      - 堅牢性テスト
+    - まとめ
+  - 第10章 監視から可観測性へ
+    - 混乱、パニック、困惑
+    - 単一のマイクロサービス、単一のサーバー
+    - 単一のマイクロサービス、複数のサーバー
+    - 複数のサービス、複数のサーバー
+    - 可観測性対監視
+      - 可観測性の柱？そう急ぐな
+    - 可観測性の構成要素
+      - ログ集約
+      - メトリクス集約
+      - 分散トレーシング
+      - うまくいっているか？
+      - アラート
+      - セマンティック監視
+      - 本番環境でのテスト
+    - 標準化
+    - ツールを選ぶ
+      - 民主的であること
+      - 統合しやすいこと
+      - 文脈を提供すること
+      - リアルタイムであること
+      - 規模に適していること
+    - 機械の中の専門家
+    - 始める
+    - まとめ
+  - 第11章 セキュリティ
+    - 中核となる原則
+      - 最小権限の原則
+      - 多層防御
+      - 自動化
+      - セキュリティをデリバリプロセスに組み込む
+    - サイバーセキュリティの5つの機能
+      - 特定
+      - 防御
+      - 検知
+      - 対応
+      - 復旧
+    - アプリケーションセキュリティの基礎
+      - 認証情報
+      - パッチ適用
+      - バックアップ
+      - 再構築
+    - 暗黙の信頼対ゼロトラスト
+      - 暗黙の信頼
+      - ゼロトラスト
+      - スペクトラムである
+    - データを保護する
+      - 転送中のデータ
+      - 保存中のデータ
+    - 認証と認可
+      - サービス間認証
+      - 人間の認証
+      - 一般的なシングルサインオンの実装
+      - シングルサインオンゲートウェイ
+      - きめ細かい認可
+      - 混乱した代理人の問題
+      - 集中型の上流での認可
+      - 認可を分散させる
+      - JSON Web Token
+    - まとめ
+  - 第12章 レジリエンス
+    - レジリエンスとは何か？
+      - 堅牢性
+      - 回復
+      - 優雅な拡張可能性
+      - 持続的な適応可能性
+      - そしてマイクロサービスアーキテクチャ
+    - 障害はどこにでもある
+    - どれくらいが多すぎるか？
+    - 機能を劣化させる
+    - 安定性パターン
+      - タイムアウト
+      - リトライ
+      - 隔壁
+      - サーキットブレーカ
+      - 分離
+      - 冗長性
+      - ミドルウェア
+      - 冪等性
+    - リスクを分散させる
+    - CAP定理
+      - 一貫性を犠牲にする
+      - 可用性を犠牲にする
+      - 分断耐性を犠牲にする？
+      - APかCPか？
+      - 全か無かではない
+      - そして現実の世界
+    - カオスエンジニアリング
+      - ゲームデイ
+      - 本番環境での実験
+      - 堅牢性からその先へ
+    - 非難
+    - まとめ
+  - 第13章 スケーリング
+    - スケーリングの4つの軸
+      - 垂直スケーリング
+      - 水平複製
+      - データパーティショニング
+      - 機能による分解
+    - モデルを組み合わせる
+    - 小さく始める
+    - キャッシュ
+      - 性能のために
+      - 規模のために
+      - 堅牢性のために
+      - どこにキャッシュするか
+      - 無効化
+      - キャッシュの黄金律
+      - 鮮度対最適化
+      - キャッシュポイズニング：戒めの話
+    - オートスケーリング
+    - やり直す
+    - まとめ
+- 第III部 人
+  - 第14章 ユーザーインターフェイス
+    - デジタルへ向かう
+    - 所有モデル
+      - 専任フロントエンドチームを駆動する要因
+    - ストリームアラインドチームへ向かう
+      - 専門家を共有する
+      - 一貫性を確保する
+      - 技術的な課題に取り組む
+    - パターン：モノリシックフロントエンド
+      - いつ使うか
+    - パターン：マイクロフロントエンド
+      - 実装
+      - いつ使うか
+    - パターン：ページベースの分解
+      - どこで使うか
+    - パターン：ウィジェットベースの分解
+      - 実装
+      - いつ使うか
+    - 制約
+    - パターン：中央集約ゲートウェイ
+      - 所有
+      - 異なる種類のユーザーインターフェイス
+      - 複数の関心事
+      - いつ使うか
+    - BFF）
+      - BFFはいくつ必要か？
+      - 再利用とBFF
+      - デスクトップWebとその先のためのBFF
+      - いつ使うか
+    - GraphQL
+    - ハイブリッドなアプローチ
+    - まとめ
+  - 第15章 組織構造
+    - 疎結合な組織
+    - コンウェイの法則
+      - 証拠
+    - チームの規模
+    - コンウェイの法則を理解する
+    - 小さなチーム、大きな組織
+    - 自律性について
+    - 強い所有対集団的な所有
+      - 強い所有
+      - 集団的な所有
+      - チームレベル対組織レベル
+      - モデルのバランスを取る
+    - イネイブリングチーム
+      - 実践コミュニティ
+      - プラットフォーム
+    - 共有されるマイクロサービス
+      - 分割が難しすぎる
+      - 横断的な変更
+      - デリバリのボトルネック
+    - 社内オープンソース
+      - コアコミッターの役割
+      - 成熟度
+      - ツール
+    - 差し替え可能なモジュール式マイクロサービス
+      - 変更のレビュー
+    - 孤児になったサービス
+    - 事例研究：realestate.com.au
+    - 地理的な分散
+    - 逆向きのコンウェイの法則
+    - 人
+    - まとめ
+  - 第16章 進化的アーキテクト
+    - 名前には何があるか？
+    - ソフトウェアアーキテクチャとは何か？
+    - 変更を可能にする
+    - アーキテクトのための進化的なビジョン
+    - システムの境界を定義する
+    - 社会的な構築物
+    - 居住可能性
+    - 原則に基づくアプローチ
+      - 戦略的目標
+      - 原則
+      - 実践
+      - 原則と実践を組み合わせる
+      - 現実世界の例
+    - 進化的アーキテクチャを導く
+    - ストリームアラインドな組織におけるアーキテクチャ
+    - チームを作る
+    - 求められる標準
+      - 監視
+      - インターフェイス
+      - アーキテクチャの安全性
+    - ガバナンスと舗装された道
+      - 模範例
+      - 調整されたマイクロサービステンプレート
+      - 規模における舗装された道
+    - 技術的負債
+    - 例外への対処
+    - まとめ
+- あとがき：すべてをまとめる
+  - マイクロサービスとは何か？
+  - マイクロサービスへ移行する
+  - 通信スタイル
+  - ワークフロー
+  - ビルド
+  - デプロイ
+  - テスト
+  - 監視と可観測性
+  - セキュリティ
+  - レジリエンス
+  - スケーリング
+  - ユーザーインターフェイス
+  - 組織
+  - アーキテクチャ
+  - さらに読む
+  - 将来を見据える
+  - 最後の言葉
+- 参考文献
+- 用語集
+- 索引
+- 著者について
+- 奥付
+
+### 注記
+
+注記: Bringing It All Together は章ではなく Afterword であり、Bibliography は付録番号を持たない。
+
+## 章ごとの主張要約
+
+章への対応付けが確認できた章だけ要約する。対応付けが無い章は（未確認）とし、抽出器が処理する。
+
+### まえがき
+
+（未確認）
+
+### 謝辞
+
+（未確認）
+
+### 第I部 基礎
+
+（未確認）
+
+### 第II部 実装
+
+（未確認）
+
+### 第III部 人
+
+（未確認）
+
+### あとがき：すべてをまとめる
+
+（未確認）
+
+### 参考文献
+
+（未確認）
+
+### 用語集
+
+（未確認）
+
+### 索引
+
+（未確認）
+
+### 著者について
+
+（未確認）
+
+### 奥付
+
+（未確認）
