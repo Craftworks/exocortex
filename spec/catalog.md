@@ -1,15 +1,15 @@
-# spec/sources — 出典層のファイルとスキーマ
+# spec/catalog — 目録層のファイルとスキーマ
 
-出典層に置くファイルの持ち方と、frontmatter の項目を定める。層の役割と参照の向きは ARCHITECTURE.md にある。
+目録層に置くファイルの持ち方と、frontmatter の項目を定める。層の役割と参照の向きは ARCHITECTURE.md にある。
 
 ## ファイルの持ち方
 
 出典は1つにつき1ファイルとし、ファイル名には出典 ID を使う（例：`release-it-2e.md`）。出典の種類はディレクトリで分け、信頼度の高い順に並べる。
 
-- `sources/standards/`：公式の仕様と標準
-- `sources/books/`：実務家の書籍
-- `sources/community/`：コミュニティの慣行、ライブラリの設計文書
-- `sources/experience/`：作者の実務経験
+- `catalog/standards/`：公式の仕様と標準
+- `catalog/books/`：実務家の書籍
+- `catalog/community/`：コミュニティの慣行、ライブラリの設計文書
+- `catalog/experience/`：作者の実務経験
 
 種類はディレクトリが正本であり、frontmatter には持たせない。ファイルは、先頭の frontmatter と本文からなる。概要は本文に置く。
 
@@ -36,7 +36,7 @@
 
 採否の理由と、外す場合の理由区分は本文の判定節に書く。
 
-## 書籍（`sources/books/`）
+## 書籍（`catalog/books/`）
 
 版の情報を `editions` リストで持つ。
 
@@ -85,7 +85,7 @@ editions:
 2. 実際に使う版：読む、または主張の照合に使う版
 3. 混同防止：章構成が正本と違い、取り違えると参照がずれる版
 
-## 公式の仕様と標準（`sources/standards/`）
+## 公式の仕様と標準（`catalog/standards/`）
 
 文書単位で1ファイルとし、出典 ID は文書名そのものにする（例：`rfc9110`）。共通の3項目に、`title`、発行元（IETF、W3C、ISO、ECMA など）、`year`、`url` を持つ。置き換え関係は `obsoletes` と `obsoleted_by` で示す。
 
@@ -106,7 +106,7 @@ obsoletes: [rfc7230, rfc7231, rfc7232, rfc7233, rfc7234, rfc7235]
 
 標準・仕様の役割は、原則の根拠というより、参照先の固定と照合先である。主張の抽出は必要になったときに行う。
 
-## コミュニティ（`sources/community/`）
+## コミュニティ（`catalog/community/`）
 
 現役実践者のブログ、公開リポジトリ、講演、公式の技術文書を置く。共通の3項目に、`title`、`author`、`url`、`published_on`（公開日）を持つ。
 
@@ -124,7 +124,7 @@ published_on: 2026-01-01
 
 アーカイブ URL は持たせない。更新で内容がずれたことは `confirmed_on` と主張層の引用箇所で検出できる。消えやすい出典で原則の根拠になっている主張がある場合は、その時点でアーカイブを取り、本文の書誌メモに足す。
 
-## 実務経験（`sources/experience/`）
+## 実務経験（`catalog/experience/`）
 
 共通の3項目に、`title`、`occurred_on`（起きた日、または時期）、`origin` を持つ。`origin` は、自分の観測なら `own`、他者の事例報告なら `reported` とする。
 
