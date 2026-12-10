@@ -21,7 +21,9 @@ ENTRY = REPO_ROOT / "bin" / "exocortex"
 def load_entry():
     """bin/exocortex をモジュールとして読み込む。拡張子がないので、ローダーを明示する。"""
     loader = importlib.machinery.SourceFileLoader("exocortex_entry", str(ENTRY))
-    spec = importlib.util.spec_from_loader(loader.name, loader)
+    # SourceFileLoader は実行時にはローダーとして使えるが、型の定義が合わない。
+    spec = importlib.util.spec_from_loader(loader.name, loader)  # type: ignore[arg-type]
+    assert spec is not None
     module = importlib.util.module_from_spec(spec)
     loader.exec_module(module)
     return module

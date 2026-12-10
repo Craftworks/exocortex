@@ -8,6 +8,14 @@ from support.epub import Section, build_epub
 from support.fake_model import FakeModel
 
 
+def _body_text(book: epub.EpubBook, idref: str) -> str:
+    item = book.get_item_with_id(idref)
+    assert item is not None
+    body = BeautifulSoup(item.get_content(), "lxml").body
+    assert body is not None
+    return body.get_text("\n", strip=True)
+
+
 def test_synthetic_epub_is_readable_in_spine_order(tmp_path):
     path = build_epub(
         tmp_path / "book.epub",
@@ -20,10 +28,7 @@ def test_synthetic_epub_is_readable_in_spine_order(tmp_path):
     )
 
     book = epub.read_epub(str(path))
-    documents = [
-        BeautifulSoup(book.get_item_with_id(idref).get_content(), "lxml").body.get_text("\n", strip=True)
-        for idref, _ in book.spine
-    ]
+    documents = [_body_text(book, idref) for idref, _ in book.spine]
     nav_titles = [link.title for link in book.toc]
 
     assert len(documents) == 4
