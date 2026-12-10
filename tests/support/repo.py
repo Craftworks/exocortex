@@ -74,7 +74,7 @@ class Corpus:
     def add_epub(
         self, source_id: str, sections: list[Section] | None = None, *, kind: str = "books", **options
     ) -> Path:
-        """合成の EPUB を原典として置く。sections を省くと、1章だけの本になる。"""
+        """合成の EPUB を原典として置く。sections を省くと、1章だけの書籍になる。"""
         sections = sections or [Section("Chapter 1", ["Synthetic text."])]
         return build_epub(self.root / kind / f"{source_id}.epub", sections, **options)
 

@@ -19,7 +19,7 @@ def prepare_workdir(source_id: str, repo_root: Path) -> Path:
     tmp_root = Path(tmp)
     if not tmp_root.is_dir():
         raise ExtractError(f"EXOCORTEX_TMP の {tmp_root} がディレクトリではない")
-    if tmp_root.resolve().is_relative_to(repo_root.resolve()):
+    if _is_inside(tmp_root, repo_root):
         raise ExtractError(
             f"EXOCORTEX_TMP の {tmp_root} がリポジトリの中にある。リポジトリの外を指定する"
         )
@@ -28,6 +28,16 @@ def prepare_workdir(source_id: str, repo_root: Path) -> Path:
         path = path / name
         _make_private_dir(path)
     return path
+
+
+def _is_inside(path: Path, directory: Path) -> bool:
+    """path が directory の中にあるか。
+
+    大文字と小文字を区別しないファイルシステムでは、綴りが違っても同じ場所を指すので、
+    文字列ではなくファイルの実体を比べる。
+    """
+    resolved = path.resolve()
+    return any(os.path.samefile(p, directory) for p in (resolved, *resolved.parents))
 
 
 def _make_private_dir(path: Path) -> None:

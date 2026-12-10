@@ -6,6 +6,7 @@ import sys
 import pytest
 
 from support.cli import REPO_ROOT, run_main
+from support.outputs import Workdir
 from support.repo import Corpus, KnowledgeRepo, install_executable
 
 # 上限の値を小さくして確かめるテストが、main と同じ extractor モジュールを読めるようにする。
@@ -64,3 +65,16 @@ def cli(capsys, repo):
         return run_main(capsys, list(argv), repo_root=repo_root or repo.root, model=model)
 
     return call
+
+
+@pytest.fixture
+def workdir(exocortex_tmp):
+    """synthetic-book の作業場所。"""
+    return Workdir(exocortex_tmp)
+
+
+@pytest.fixture
+def extract(cli, repo, claude_on_path):
+    """採用した出典 synthetic-book を目録に置き、grounded 方式の抽出を呼ぶ関数を返す。"""
+    repo.add_catalog("synthetic-book")
+    return lambda: cli("extract", "--mode", "grounded", "synthetic-book")

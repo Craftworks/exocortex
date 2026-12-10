@@ -8,7 +8,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from support.epub import Section
-from support.outputs import Workspace
+from support.outputs import Workdir
 
 # 除去されるべきコードポイント。実装の一覧を読み込まずに、攻撃の形ごとに代表を挙げる。
 INVISIBLE = (
@@ -41,18 +41,18 @@ PROPERTY = settings(
 
 @pytest.fixture
 def run(cli, repo, corpus, claude_on_path, exocortex_tmp):
-    """段落を1つ持つ本を抽出して、全文テキストの中のその段落と、メタデータを返す。"""
+    """段落を1つ持つ書籍を抽出して、全文テキストの中のその段落と、メタデータを返す。"""
     repo.add_catalog("synthetic-book")
-    workspace = Workspace(exocortex_tmp)
+    workdir = Workdir(exocortex_tmp)
 
     def call(paragraph: str):
         # 前後の印で、全文テキストの中の段落を取り出す。
         corpus.add_epub("synthetic-book", [Section("Chapter 1", [f"<{paragraph}>"])])
         result = cli("extract", "--mode", "grounded", "synthetic-book")
         assert result.code == 0, result.err
-        line = next(line for line in workspace.text().split("\n") if line.startswith("<"))
+        line = next(line for line in workdir.text().split("\n") if line.startswith("<"))
         assert line.endswith(">")
-        return line[1:-1], workspace.metadata()
+        return line[1:-1], workdir.metadata()
 
     return call
 
@@ -86,7 +86,7 @@ def test_source_without_visible_content_stops_with_error(cli, repo, corpus, clau
 
     assert result.code != 0
     assert "見える文字" in result.err
-    assert not Workspace(exocortex_tmp).text_file.exists()
+    assert not Workdir(exocortex_tmp).text_file.exists()
 
 
 @PROPERTY
@@ -122,6 +122,6 @@ def test_same_epub_always_gives_the_same_text_hash(cli, repo, corpus, claude_on_
     for _ in range(2):
         result = cli("extract", "--mode", "grounded", "synthetic-book")
         assert result.code == 0, result.err
-        hashes.append(Workspace(exocortex_tmp).metadata()["text_sha256"])
+        hashes.append(Workdir(exocortex_tmp).metadata()["text_sha256"])
 
     assert hashes[0] == hashes[1]

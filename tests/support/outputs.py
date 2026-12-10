@@ -5,11 +5,11 @@ import json
 from pathlib import Path
 
 
-class Workspace:
-    """`$EXOCORTEX_TMP/exocortex-work/<出典ID>/`。"""
+class Workdir:
+    """`$EXOCORTEX_TMP/exocortex-work/<出典ID>/`。出典は、テストで使う synthetic-book。"""
 
-    def __init__(self, exocortex_tmp: Path, source_id: str = "synthetic-book"):
-        self.path = exocortex_tmp / "exocortex-work" / source_id
+    def __init__(self, exocortex_tmp: Path):
+        self.path = exocortex_tmp / "exocortex-work" / "synthetic-book"
 
     @property
     def text_file(self) -> Path:
