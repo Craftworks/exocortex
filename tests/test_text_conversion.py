@@ -35,6 +35,8 @@ def test_metadata_tells_which_source_and_which_route(corpus, extract, workdir):
         "chars": len(text_bytes.decode("utf-8")),
         "images_dropped": 0,
         "invisible_removed": 0,
+        "chapters": [{"chapter": "1", "lines": [6, 7]}],
+        "unread_chapters": [],
     }
 
 
@@ -51,7 +53,7 @@ def test_images_are_counted_as_dropped(corpus, extract, workdir):
 
 def test_blocks_become_lines_and_table_cells_stay_on_one_line(corpus, extract, workdir):
     corpus.add_epub("synthetic-book", [Section("Chapter 1", body_html=(
-        "<h2>Heading</h2><div>After <em>in</em>line heading.</div>"
+        "<h1>Chapter 1</h1><h2>Heading</h2><div>After <em>in</em>line heading.</div>"
         "<table><tr><th>name</th><th>value</th></tr><tr><td>limit</td><td>10</td></tr></table>"
         "<script>var hidden = 1;</script><style>p { color: red }</style>"
     ))])

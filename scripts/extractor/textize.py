@@ -27,6 +27,9 @@ TIME_LIMIT_SECONDS = 300
 class Textized:
     text: str
     metadata: dict
+    # 全文テキストの先頭から、読む順番にある文書が占める行数。これより後ろは、
+    # nav のように読む順番にない文書で、章を含まない。
+    reading_order_lines: int
 
 
 def textize(source: SourceFile) -> Textized:
@@ -37,7 +40,7 @@ def textize(source: SourceFile) -> Textized:
 def _textize(source: SourceFile) -> Textized:
     try:
         _check_size(source)
-        raw_text = extract_with_ebooklib(str(source.path))
+        raw_text, reading_order_chars = extract_with_ebooklib(str(source.path))
         images_dropped = count_epub_images(str(source.path))
         source_sha256 = _sha256_file(source)
     except ExtractError:
@@ -51,7 +54,8 @@ def _textize(source: SourceFile) -> Textized:
         raise ExtractError(
             f"原典 {source.label} は、不可視コードポイントを除去すると見える文字が残らない"
         )
-    return Textized(text, {
+    reading_order = sanitize_extracted_text(raw_text[:reading_order_chars])[0]
+    return Textized(text, reading_order_lines=reading_order.count("\n") + 1, metadata={
         "source": source.label,
         "extraction_method": "ebooklib",
         # テキスト化の経路は ebooklib の1つだけで、代わりの経路に移ることはない。

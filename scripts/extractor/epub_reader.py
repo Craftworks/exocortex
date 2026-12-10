@@ -11,6 +11,7 @@ book-to-skill（virgiliojr94/book-to-skill）から借りたコードで、Exoco
 元のコードから変えたこと：
 - 読めないときは None を返さず、例外をそのまま呼び出し側に伝える
 - 標準ライブラリだけで読む経路は借りていない
+- 全文のうち、spine にある文書が占める文字数も返す
 """
 from __future__ import annotations
 
@@ -36,8 +37,12 @@ _IMAGE_EXTENSIONS = (
 )
 
 
-def extract_with_ebooklib(epub_path: str) -> str:
-    """読む順番（spine）に並べた全文を返す。spine にない文書は、後ろに足す。"""
+def extract_with_ebooklib(epub_path: str) -> tuple[str, int]:
+    """読む順番（spine）に並べた全文を返す。spine にない文書は、後ろに足す。
+
+    2つ目の値は、全文の先頭から数えた、spine にある文書の文字数である。
+    spine が空なら、全文の文字数になる。
+    """
     book = epub.read_epub(epub_path)
     documents = list(book.get_items_of_type(ebooklib.ITEM_DOCUMENT))
     ordered_items = []
@@ -57,13 +62,16 @@ def extract_with_ebooklib(epub_path: str) -> str:
             ordered_items.append(item)
             seen.add(item_identity)
 
+    in_spine = len(ordered_items)
     ordered_items.extend(item for item in documents if id(item) not in seen)
 
     parts = []
     for item in ordered_items:
         soup = BeautifulSoup(item.get_content(), "html.parser")
         parts.append(beautiful_soup_to_text(soup))
-    return "\n\n".join(parts)
+    text = "\n\n".join(parts)
+    reading_order_chars = len("\n\n".join(parts[:in_spine])) if in_spine else len(text)
+    return text, reading_order_chars
 
 
 def count_epub_images(epub_path: str) -> int:

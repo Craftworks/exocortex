@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from support.epub import Section, build_epub
@@ -15,7 +16,11 @@ class KnowledgeRepo:
     def __init__(self, root: Path):
         self.root = root
 
-    def add_catalog(self, source_id: str, *, status: str = "adopted", kind: str = "books") -> Path:
+    def add_catalog(
+        self, source_id: str, *, status: str = "adopted", kind: str = "books",
+        toc: Sequence[str] = ("- 1 Basics",),
+    ) -> Path:
+        """目録を置く。toc は目次の節に書くリストの行で、入れ子は字下げで表す。"""
         path = self.root / "catalog" / kind / f"{source_id}.md"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
@@ -29,7 +34,11 @@ class KnowledgeRepo:
             '    title: "Synthetic Book"\n'
             "    reference: true\n"
             "---\n\n"
-            "# Synthetic Book\n",
+            "# Synthetic Book\n\n"
+            "## 目次 (en)\n\n"
+            "合成の目次。\n\n"
+            + "".join(f"{line}\n" for line in toc)
+            + "\n### 注記\n\n- 目次ではないリスト\n",
             encoding="utf-8",
         )
         return path

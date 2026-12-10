@@ -1,0 +1,169 @@
+"""章の切り分け。目録の目次と、全文テキストの見出しの行を照合する。
+
+見出しと同じ行は、本文のほかに目次ページや章末の注にも現れる。そこで、次の
+2つの手がかりで本文の見出しを選ぶ。
+
+1. 見出しの形。「Chapter N」（日本語は「第N章」）で始まる行が章の半分より多くで
+   見つかるなら、番号だけの行や見出しだけの行は章の始まりにしない
+2. 後に続く本文の量。目次の順を守る行の並びのうち、次の見出しらしい行までの
+   本文が、合わせて最も多くなる並びを選ぶ
+"""
+from __future__ import annotations
+
+import itertools
+import re
+import unicodedata
+from dataclasses import dataclass
+from enum import IntEnum
+
+from extractor.toc import TocItem
+
+# 見出しが、本文で折り返されて分かれうる行数。
+MAX_TITLE_LINES = 3
+
+
+@dataclass(frozen=True)
+class Chapter:
+    number: str
+    lines: tuple[int, int]  # 全文テキストの行。両端を含み、1から数える
+
+
+@dataclass(frozen=True)
+class Split:
+    chapters: list[Chapter]
+    unread: list[str]  # 本文で見つからないか、見出しのほかに本文がない章の番号
+
+
+class _Form(IntEnum):
+    """章の見出しの形。値が小さいほど、章の始まりだと確かに分かる。"""
+
+    CHAPTER_WORD = 1  # 「Chapter 1」「第1章」で始まる
+    NUMBER = 2  # 「1 Introduction」のように番号で始まる
+    TITLE = 3  # 見出しの文字列だけ
+
+
+@dataclass(frozen=True)
+class _Heading:
+    item: int  # 目次の何番目の項目か
+    start: int  # 見出しの最初の行（0から数える）
+    stop: int  # 見出しの次の行
+
+
+def split_chapters(lines: list[str], toc: list[TocItem]) -> Split:
+    normalized = [_normalize(line) for line in lines]
+    numbered = sum(item.number is not None for item in toc)
+    for loosest in _Form:
+        headings = _align(normalized, _find_headings(normalized, toc, loosest))
+        if 2 * sum(toc[h.item].number is not None for h in headings) > numbered:
+            break
+
+    chapters = []
+    read = set()
+    ends = [h.start for h in headings[1:]] + [len(lines)]
+    for heading, end in zip(headings, ends):
+        number = toc[heading.item].number
+        if number is None:
+            continue
+        while end > heading.stop and not normalized[end - 1]:
+            end -= 1
+        if end > heading.stop:
+            chapters.append(Chapter(number, (heading.start + 1, end)))
+            read.add(heading.item)
+    unread = [
+        item.number for index, item in enumerate(toc)
+        if item.number is not None and index not in read
+    ]
+    return Split(chapters, unread)
+
+
+def _find_headings(lines: list[str], toc: list[TocItem], loosest: _Form) -> list[_Heading]:
+    """見出しらしい行を、行の順に返す。章の見出しは、loosest までの形を認める。"""
+    headings = []
+    for start, line in enumerate(lines):
+        if not line:
+            continue
+        for index, item in enumerate(toc):
+            length = _heading_length(lines, start, item, loosest)
+            if length:
+                headings.append(_Heading(index, start, start + length))
+    return headings
+
+
+def _heading_length(lines: list[str], start: int, item: TocItem, loosest: _Form) -> int:
+    """start の行から item の見出しが始まるなら、見出しの行数を返す。そうでなければ 0。"""
+    line = lines[start]
+    title = _squash(_normalize(item.title))
+    number = item.number
+    if number is None:
+        return _title_length(lines, start, title)
+
+    if line in (f"chapter {number}", f"第{number}章", f"第 {number} 章"):
+        # 題が目録と違っても、「Chapter N」の行は章の始まりとみなす。
+        return 1 + _title_length(lines, start + 1, title)
+    patterns = [rf"(?:chapter {number}(?!\d) ?[.:-]?|第 ?{number} ?章 ?:?) ?(.+)"]
+    if loosest >= _Form.NUMBER:
+        patterns.append(rf"{number}(?:[.:] ?| )(.+)")
+        if line == number:
+            length = _title_length(lines, start + 1, title)
+            if length:
+                return 1 + length
+    for pattern in patterns:
+        match = re.fullmatch(pattern, line)
+        if match and _squash(match.group(1)) == title:
+            return 1
+    return _title_length(lines, start, title) if loosest >= _Form.TITLE else 0
+
+
+def _title_length(lines: list[str], start: int, title: str) -> int:
+    """start の行から title が書かれているなら、その行数を返す。そうでなければ 0。"""
+    joined = ""
+    for length, line in enumerate(lines[start:start + MAX_TITLE_LINES], 1):
+        if not line:
+            break
+        joined += _squash(line)
+        if joined == title:
+            return length
+    return 0
+
+
+def _align(lines: list[str], headings: list[_Heading]) -> list[_Heading]:
+    """目次の順に並び、重ならない見出しの並びのうち、本文が最も多く続くものを返す。"""
+    if not headings:
+        return []
+    chars_before = list(itertools.accumulate((len(line) for line in lines), initial=0))
+    totals: list[int] = []
+    previous: list[int | None] = []
+    following = 0
+    for i, heading in enumerate(headings):
+        while following < len(headings) and headings[following].start < heading.stop:
+            following += 1
+        until = headings[following].start if following < len(headings) else len(lines)
+        weight = chars_before[until] - chars_before[heading.stop] + 1
+        best = None
+        for j in range(i):
+            if headings[j].item < heading.item and headings[j].stop <= heading.start:
+                if best is None or totals[j] > totals[best]:
+                    best = j
+        totals.append(weight + (0 if best is None else totals[best]))
+        previous.append(best)
+
+    chosen = []
+    at: int | None = max(range(len(headings)), key=totals.__getitem__)
+    while at is not None:
+        chosen.append(headings[at])
+        at = previous[at]
+    return chosen[::-1]
+
+
+_QUOTES_AND_DASHES = str.maketrans("‘’ʼ“”‐‑‒–—―", "'''\"\"------")
+
+
+def _normalize(text: str) -> str:
+    """見出しを比べる形。字形と空白と大文字小文字の違いを無視する。"""
+    text = unicodedata.normalize("NFKC", text).translate(_QUOTES_AND_DASHES)
+    return " ".join(text.split()).casefold()
+
+
+def _squash(text: str) -> str:
+    """見出しが行で折り返されても比べられるように、空白を除く。"""
+    return text.replace(" ", "")
