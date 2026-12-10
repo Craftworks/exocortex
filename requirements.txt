@@ -1,0 +1,9 @@
+# grounded 抽出器の実行時の依存。
+# 全文テキストの SHA-256（来歴記録の text_sha256）がライブラリの版で変わらないよう、
+# 間接的な依存も含めて版を固定する。上げるときは、同じ原典で text_sha256 が
+# 変わるかを確かめてからにする。
+beautifulsoup4==4.15.0
+EbookLib==0.21
+lxml==6.2.1
+soupsieve==4.1.4
+typing_extensions==4.16.0
