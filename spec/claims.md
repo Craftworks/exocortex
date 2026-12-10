@@ -102,7 +102,12 @@ chapter: "5"
 section: "Timeouts"
 ```
 
-`chapter` と `section` の書き方は、spec/catalog.md の「章と節の指し方」に従う。
+`chapter` と `section` の書き方は、spec/catalog.md の「章と節の指し方」に従う。research 方式の主張には、次の扱いを認める。
+
+- 1つの主張が複数の章にまたがるときは、`chapter` を一覧で書く（例：`chapter: ["7", "8"]`）
+- 章を確かめられないとき、目次の部（Part）しか分からないときは、`chapter: 未確認` と書く
+- `section` は、現時点では省略してよい
+- 来歴の分からない項目は `unknown` と書く（例：`models` の `research: unknown`）。推測で埋めない
 
 ## 原典の本文を書かない
 
