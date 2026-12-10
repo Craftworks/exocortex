@@ -45,8 +45,12 @@ def build_epub(
     *,
     title: str = "Synthetic Book",
     lang: str = "en",
+    extra_files: dict[str, bytes] | None = None,
 ) -> Path:
-    """sections を読む順番に並べた EPUB 3 を path に書く。EPUB 2 の NCX も添える。"""
+    """sections を読む順番に並べた EPUB 3 を path に書く。EPUB 2 の NCX も添える。
+
+    extra_files は、画像のように manifest に載せないファイルを、ZIP の中の名前で足す。
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     names = [f"section-{i:03d}.xhtml" for i in range(1, len(sections) + 1)]
     with zipfile.ZipFile(path, "w") as zf:
@@ -57,13 +61,15 @@ def build_epub(
         _add(zf, "OEBPS/toc.ncx", _ncx(title, sections, names))
         for section, name in zip(sections, names):
             _add(zf, f"OEBPS/{name}", _xhtml(section.title, lang, section.body()))
+        for name, data in (extra_files or {}).items():
+            _add(zf, name, data)
     return path
 
 
-def _add(zf: zipfile.ZipFile, name: str, text: str, *, compress: bool = True) -> None:
+def _add(zf: zipfile.ZipFile, name: str, data: str | bytes, *, compress: bool = True) -> None:
     info = zipfile.ZipInfo(name, date_time=FIXED_DATE)
     info.compress_type = zipfile.ZIP_DEFLATED if compress else zipfile.ZIP_STORED
-    zf.writestr(info, text.encode("utf-8"))
+    zf.writestr(info, data.encode("utf-8") if isinstance(data, str) else data)
 
 
 _CONTAINER = """<?xml version="1.0" encoding="UTF-8"?>

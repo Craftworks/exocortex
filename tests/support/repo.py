@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from support.epub import Section, build_epub
+
 
 class KnowledgeRepo:
     """catalog/ と claims/ を持つ、合成のリポジトリ。"""
@@ -68,6 +70,13 @@ class Corpus:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         return path
+
+    def add_epub(
+        self, source_id: str, sections: list[Section] | None = None, *, kind: str = "books", **options
+    ) -> Path:
+        """合成の EPUB を原典として置く。sections を省くと、1章だけの本になる。"""
+        sections = sections or [Section("Chapter 1", ["Synthetic text."])]
+        return build_epub(self.root / kind / f"{source_id}.epub", sections, **options)
 
 
 def install_executable(directory: Path, name: str) -> Path:

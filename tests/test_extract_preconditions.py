@@ -50,24 +50,23 @@ def test_grounded_without_corpus_variable_stops_with_error(cli, repo, claude_on_
     assert "EXOCORTEX_CORPUS" in result.err
 
 
-def test_preconditions_met_ends_normally_without_creating_anything(
-    cli, repo, corpus, claude_on_path, exocortex_tmp
+def test_preconditions_met_ends_normally_without_touching_the_repository(
+    cli, repo, corpus, claude_on_path
 ):
     repo.add_catalog("synthetic-book")
-    corpus.add("synthetic-book", "epub")
+    corpus.add_epub("synthetic-book")
     before = repo.snapshot()
 
     result = cli("extract", "--mode", "grounded", "synthetic-book")
 
     assert result.code == 0, result.err
     assert repo.snapshot() == before
-    assert list(exocortex_tmp.iterdir()) == []
 
 
 def test_epub_is_chosen_over_pdf(cli, repo, corpus, claude_on_path):
     repo.add_catalog("synthetic-book")
     corpus.add("synthetic-book", "pdf")
-    corpus.add("synthetic-book", "epub")
+    corpus.add_epub("synthetic-book")
 
     result = cli("extract", "--mode", "grounded", "synthetic-book")
 

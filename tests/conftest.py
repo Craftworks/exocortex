@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import os
+import sys
 
 import pytest
 
-from support.cli import run_main
+from support.cli import REPO_ROOT, run_main
 from support.repo import Corpus, KnowledgeRepo, install_executable
+
+# 上限の値を小さくして確かめるテストが、main と同じ extractor モジュールを読めるようにする。
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 
 @pytest.fixture

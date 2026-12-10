@@ -1,0 +1,84 @@
+"""テキスト化。原典ファイルから、全文テキストとメタデータを作る。
+
+同じ原典ファイルと同じ版の依存からは、いつも同じ全文テキストができる。
+壊れた原典や巨大な原典で処理が止まらなくならないよう、入力サイズと処理時間に
+上限を置く。
+"""
+from __future__ import annotations
+
+import hashlib
+import zipfile
+from dataclasses import dataclass
+
+from extractor.epub_reader import count_epub_images, extract_with_ebooklib
+from extractor.errors import ExtractError
+from extractor.limits import time_limit
+from extractor.preconditions import SourceFile
+from extractor.sanitize import sanitize_extracted_text
+
+# 原典の EPUB は、画像の多い書籍でも数十 MB に収まる。
+MAX_SOURCE_BYTES = 200 * 1024 ** 2
+# EPUB は ZIP なので、展開した後の大きさにも上限を置く。
+MAX_UNPACKED_BYTES = 1024 ** 3
+TIME_LIMIT_SECONDS = 300
+
+
+@dataclass(frozen=True)
+class Textized:
+    text: str
+    metadata: dict
+
+
+def textize(source: SourceFile) -> Textized:
+    with time_limit(TIME_LIMIT_SECONDS, "テキスト化"):
+        return _textize(source)
+
+
+def _textize(source: SourceFile) -> Textized:
+    try:
+        _check_size(source)
+        raw_text = extract_with_ebooklib(str(source.path))
+        images_dropped = count_epub_images(str(source.path))
+        source_sha256 = _sha256_file(source)
+    except ExtractError:
+        raise
+    except Exception as e:
+        # 例外のメッセージには原典の中身が混じりうるので、種類だけを出す。
+        raise ExtractError(f"EPUB の原典 {source.label} を読めない（{type(e).__name__}）") from e
+
+    text, invisible_removed = sanitize_extracted_text(raw_text)
+    if not text.strip():
+        raise ExtractError(
+            f"原典 {source.label} は、不可視コードポイントを除去すると見える文字が残らない"
+        )
+    return Textized(text, {
+        "source": source.label,
+        "extraction_method": "ebooklib",
+        # テキスト化の経路は ebooklib の1つだけで、代わりの経路に移ることはない。
+        "fallback_reason": None,
+        "source_sha256": source_sha256,
+        "text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        "chars": len(text),
+        "images_dropped": images_dropped,
+        "invisible_removed": invisible_removed,
+    })
+
+
+def _check_size(source: SourceFile) -> None:
+    size = source.path.stat().st_size
+    if size > MAX_SOURCE_BYTES:
+        raise ExtractError(
+            f"原典 {source.label} のサイズ {size} バイトが、上限の {MAX_SOURCE_BYTES} バイトを超えた"
+        )
+    with zipfile.ZipFile(source.path) as zf:
+        unpacked = sum(info.file_size for info in zf.infolist())
+    if unpacked > MAX_UNPACKED_BYTES:
+        raise ExtractError(
+            f"原典 {source.label} の展開後のサイズ {unpacked} バイトが、"
+            f"上限の {MAX_UNPACKED_BYTES} バイトを超えた"
+        )
+
+
+def _sha256_file(source: SourceFile) -> str:
+    with source.path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()

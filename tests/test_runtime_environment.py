@@ -17,7 +17,7 @@ from support.repo import install_executable
 @pytest.fixture
 def ready_source(repo, corpus):
     repo.add_catalog("synthetic-book")
-    corpus.add("synthetic-book", "epub")
+    corpus.add_epub("synthetic-book")
 
 
 def test_claude_missing_from_path_stops_with_error(cli, ready_source, exocortex_tmp):
