@@ -31,6 +31,10 @@ class Textized:
     # nav のように読む順番にない文書で、章を含まない。
     reading_order_lines: int
 
+    def reading_order(self) -> list[str]:
+        """章を探す行。行は \\n だけで数える（str.splitlines() は、ほかの文字でも分ける）。"""
+        return self.text.split("\n")[:self.reading_order_lines]
+
 
 def textize(source: SourceFile) -> Textized:
     with time_limit(TIME_LIMIT_SECONDS, "テキスト化"):

@@ -33,8 +33,7 @@ def _textize_into_workdir(plan, repo_root: Path) -> None:
     toc = read_toc(plan.entry.path)
     workdir = prepare_workdir(plan.entry.source_id, repo_root)
     textized = textize(plan.source)
-    # 行は \n だけで数える。str.splitlines() は、ほかの文字でも行を分ける。
-    split = split_chapters(textized.text.split("\n")[:textized.reading_order_lines], toc)
+    split = split_chapters(textized.reading_order(), toc)
     metadata = textized.metadata | {
         "chapters": [{"chapter": c.number, "lines": list(c.lines)} for c in split.chapters],
         "unread_chapters": split.unread,

@@ -7,6 +7,9 @@
    見つかるなら、番号だけの行や見出しだけの行は章の始まりにしない
 2. 後に続く本文の量。目次の順を守る行の並びのうち、次の見出しらしい行までの
    本文が、合わせて最も多くなる並びを選ぶ
+
+番号のない区切り（Summary など）は、章の中の節と同じ名前のことがある。後付けは
+後ろにあるので、次の見出しより手前にある同じ名前の行のうち、最後の行を区切りにする。
 """
 from __future__ import annotations
 
@@ -29,7 +32,7 @@ class Chapter:
 
 
 @dataclass(frozen=True)
-class Split:
+class ChapterSplit:
     chapters: list[Chapter]
     unread: list[str]  # 本文で見つからないか、見出しのほかに本文がない章の番号
 
@@ -49,13 +52,15 @@ class _Heading:
     stop: int  # 見出しの次の行
 
 
-def split_chapters(lines: list[str], toc: list[TocItem]) -> Split:
+def split_chapters(lines: list[str], toc: list[TocItem]) -> ChapterSplit:
     normalized = [_normalize(line) for line in lines]
     numbered = sum(item.number is not None for item in toc)
     for loosest in _Form:
-        headings = _align(normalized, _find_headings(normalized, toc, loosest))
+        found = _find_headings(normalized, toc, loosest)
+        headings = _align(normalized, found)
         if 2 * sum(toc[h.item].number is not None for h in headings) > numbered:
             break
+    headings = _defer_boundaries(headings, found, toc, len(lines))
 
     chapters = []
     read = set()
@@ -73,7 +78,7 @@ def split_chapters(lines: list[str], toc: list[TocItem]) -> Split:
         item.number for index, item in enumerate(toc)
         if item.number is not None and index not in read
     ]
-    return Split(chapters, unread)
+    return ChapterSplit(chapters, unread)
 
 
 def _find_headings(lines: list[str], toc: list[TocItem], loosest: _Form) -> list[_Heading]:
@@ -155,6 +160,22 @@ def _align(lines: list[str], headings: list[_Heading]) -> list[_Heading]:
     return chosen[::-1]
 
 
+def _defer_boundaries(
+    chosen: list[_Heading], found: list[_Heading], toc: list[TocItem], end: int
+) -> list[_Heading]:
+    """番号のない区切りを、次の見出しより手前にある、同じ項目の最後の行に移す。"""
+    deferred = []
+    stops = [h.start for h in chosen[1:]] + [end]
+    for heading, stop in zip(chosen, stops):
+        if toc[heading.item].number is None:
+            heading = [
+                h for h in found
+                if h.item == heading.item and heading.start <= h.start and h.stop <= stop
+            ][-1]
+        deferred.append(heading)
+    return deferred
+
+
 _QUOTES_AND_DASHES = str.maketrans("‘’ʼ“”‐‑‒–—―", "'''\"\"------")
 
 
@@ -165,5 +186,5 @@ def _normalize(text: str) -> str:
 
 
 def _squash(text: str) -> str:
-    """見出しが行で折り返されても比べられるように、空白を除く。"""
-    return text.replace(" ", "")
+    """見出しの折り返し方と区切りの記号が目録と違っても比べられる形にする。"""
+    return re.sub(r"[ .:-]", "", text)

@@ -17,11 +17,15 @@ def prose(marker: str) -> list[str]:
 
 
 def chapter_texts(workdir) -> dict[str, str]:
-    """メタデータの章の行範囲（1から数え、両端を含む）で、全文テキストを切り出す。"""
-    lines = workdir.text().split("\n")
+    """メタデータの章ごとに、その行範囲の全文テキストを返す。"""
+    return slice_chapters(workdir.metadata(), workdir.text().split("\n"))
+
+
+def slice_chapters(metadata: dict, lines: list[str]) -> dict[str, str]:
+    """章の行範囲（1から数え、両端を含む）で、全文テキストの行を切り出す。"""
     return {
         c["chapter"]: "\n".join(lines[c["lines"][0] - 1:c["lines"][1]])
-        for c in workdir.metadata()["chapters"]
+        for c in metadata["chapters"]
     }
 
 
@@ -119,6 +123,42 @@ def test_part_headings_and_unnumbered_chapters_bound_chapters(repo, corpus, extr
     assert "one sentence 2" in texts["1"]
     assert "part2" not in texts["1"]
     assert "appendix" not in texts["2"]
+
+
+@pytest.mark.parametrize("heading", [
+    ["Appendix A", "Tables"], ["Appendix A. Tables"], ["APPENDIX A — Tables"],
+])
+def test_back_matter_heading_punctuated_differently_still_bounds(repo, corpus, extract, workdir,
+                                                                 heading):
+    repo.add_catalog("synthetic-book", toc=["- 1 Getting Started", "- Appendix A: Tables"])
+    corpus.add_epub("synthetic-book", [
+        chapter(1, "Getting Started", prose("one")),
+        Section("appendix", body_html="".join(f"<p>{p}</p>" for p in
+                                              [*heading, *prose("appendix")])),
+    ])
+
+    result = extract()
+
+    assert result.code == 0, result.err
+    assert "appendix" not in chapter_texts(workdir)["1"].lower()
+
+
+def test_section_named_like_back_matter_does_not_cut_the_chapter(repo, corpus, extract, workdir):
+    repo.add_catalog("synthetic-book", toc=["- 1 Getting Started", "- 2 Going Further",
+                                            "- Summary"])
+    corpus.add_epub("synthetic-book", [
+        chapter(1, "Getting Started", prose("one")),
+        # 章の中の節 Summary の後に、後付けの Summary より長い本文が続く。
+        chapter(2, "Going Further", ["Summary", *prose("two"), *prose("more")]),
+        Section("Summary", ["back matter."]),
+    ])
+
+    result = extract()
+
+    assert result.code == 0, result.err
+    text = chapter_texts(workdir)["2"]
+    assert "more sentence 2" in text
+    assert "back matter" not in text
 
 
 def test_heading_missing_from_the_toc_is_not_a_chapter(repo, corpus, extract, workdir):
@@ -304,7 +344,9 @@ def test_ranges_are_ordered_disjoint_and_inside_the_text(split_book, items, sect
 @PROPERTY
 @given(
     chapters=st.lists(st.sampled_from(["present", "empty", "missing"]), min_size=1, max_size=5),
-    style=st.sampled_from(list(HEADING_STYLES.values())[:-2]),
+    style=st.sampled_from([HEADING_STYLES[name] for name in (
+        "word-then-title", "word-and-title", "number-then-title", "number-and-title", "title-only",
+    )]),
     contents=st.booleans(),
 )
 def test_front_and_back_matter_are_never_in_a_chapter(split_book, chapters, style, contents):
@@ -322,10 +364,9 @@ def test_front_and_back_matter_are_never_in_a_chapter(split_book, chapters, styl
 
     metadata, lines = split_book(toc, sections)
 
-    for c in metadata["chapters"]:
-        text = "\n".join(lines[c["lines"][0] - 1:c["lines"][1]])
+    for number, text in slice_chapters(metadata, lines).items():
         assert "front" not in text and "back" not in text
-        assert f"body{c['chapter']} sentence 0" in text
+        assert f"body{number} sentence 0" in text
     assert [c["chapter"] for c in metadata["chapters"]] == [
         str(n) for n, state in enumerate(chapters, 1) if state == "present"
     ]

@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from extractor.errors import ExtractError
+from extractor.frontmatter import read_reference_lang
 
 _NUMBERED = re.compile(
     r"(?:chapter\s+(\d+)\s*[.:：]?\s*|第\s*(\d+)\s*章\s*[.:：]?\s*|(\d+)(?:[.:]\s+|：\s*|\s+))(\S.*)",
@@ -36,30 +37,17 @@ class _Node:
 def read_toc(catalog_path: Path) -> list[TocItem]:
     """参照の正本の版の目次から、章と区切りの項目を、目次の順に返す。"""
     lines = catalog_path.read_text(encoding="utf-8").split("\n")
-    lang = _reference_lang(lines)
+    # 版を持たない出典（標準など）は、言語を分けない「目次」の節を読む。
+    lang = read_reference_lang(catalog_path)
     items = _flatten(_parse_list(_toc_section(lines, lang)))
     if not any(item.number is not None for item in items):
         raise ExtractError(
-            f"目録の {catalog_path.name} の「目次 ({lang})」に、番号の付いた章がない"
+            f"目録の {catalog_path.name} の目次に、番号の付いた章がない"
         )
     return items
 
 
-def _reference_lang(lines: list[str]) -> str:
-    lang = None
-    for line in lines[1:]:
-        if line.strip() == "---":
-            break
-        stripped = line.strip()
-        if stripped.startswith("- lang:"):
-            lang = stripped.partition(":")[2].strip()
-        elif stripped == "reference: true" and lang:
-            return lang
-    # 版を持たない出典（標準など）は、言語を分けない「目次」の節を読む。
-    return ""
-
-
-def _toc_section(lines: list[str], lang: str) -> list[str]:
+def _toc_section(lines: list[str], lang: str | None) -> list[str]:
     heading = f"## 目次 ({lang})" if lang else "## 目次"
     if heading not in lines:
         raise ExtractError(f"目録に「{heading}」の節がない。章は目次に沿って切り分ける")
