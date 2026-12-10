@@ -1,17 +1,65 @@
 #!/usr/bin/env python3
-"""exocortex コマンドの入口。サブコマンドへ振り分ける。"""
+"""exocortex コマンドの入口。サブコマンドへ振り分ける。
+
+リポジトリの仮想環境（.venv）の Python で動かす。版を固定した依存で動かして、
+同じ原典からいつも同じ全文テキストを作るためである。ほかの Python で起動された
+ときは、仮想環境の Python で起動し直す。依存は自動で入れない。
+"""
 import argparse
+import os
 import sys
+from importlib import metadata
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+REPO_ROOT = Path(__file__).resolve().parent.parent
+VENV = REPO_ROOT / ".venv"
+REQUIREMENTS = REPO_ROOT / "requirements.txt"
+SCRIPTS = REPO_ROOT / "scripts"
 
-from check import run_check
-from extract import run_extract
-from show import run_show
+# 起動し直した後の Python が、まだ仮想環境のものでないときに、繰り返さないための印。
+REEXEC_MARK = "EXOCORTEX_REEXECUTED"
+
+INSTALL_STEPS = "  .venv/bin/python -m pip install -r requirements.txt"
 
 
-def main(argv=None):
+def ensure_repo_venv():
+    """仮想環境の Python で動いていなければ、それで起動し直す。仮想環境がなければ止める。"""
+    python = VENV / "bin" / "python"
+    if not python.exists():
+        sys.exit(
+            f"exocortex: エラー: 仮想環境 {VENV} がない。\n"
+            "リポジトリの直下で、次のコマンドで仮想環境を作り、依存を入れる。\n"
+            "  python3 -m venv .venv\n"
+            f"{INSTALL_STEPS}"
+        )
+    if Path(sys.prefix).resolve() == VENV.resolve():
+        return
+    if os.environ.get(REEXEC_MARK):
+        sys.exit(f"exocortex: エラー: {python} で起動し直したが、仮想環境の Python にならなかった")
+    os.environ[REEXEC_MARK] = "1"
+    os.execv(str(python), [str(python), str(Path(__file__).resolve()), *sys.argv[1:]])
+
+
+def unmet_requirements():
+    """requirements.txt で固定した版のうち、入っていないか版が違うものの一覧。"""
+    missing = []
+    for line in REQUIREMENTS.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line or line.startswith("-"):
+            continue
+        name, _, version = line.partition("==")
+        try:
+            installed = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            missing.append(f"{line}（入っていない）")
+            continue
+        if installed != version:
+            missing.append(f"{line}（{installed} が入っている）")
+    return missing
+
+
+def main(argv=None, *, repo_root=None, model=None):
+    """コマンドの入口。テストは repo_root と model を差し替えて、プロセスの中から呼ぶ。"""
     parser = argparse.ArgumentParser(prog="exocortex")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -27,8 +75,25 @@ def main(argv=None):
     sub.add_parser("check", help="公開前の確認と参照整合の検証")
 
     args = parser.parse_args(argv)
+
+    unmet = unmet_requirements()
+    if unmet:
+        print("exocortex: エラー: 依存パッケージが足りないか、版が違う。", file=sys.stderr)
+        for item in unmet:
+            print(f"  {item}", file=sys.stderr)
+        print(f"リポジトリの直下で、次のコマンドで入れる。\n{INSTALL_STEPS}", file=sys.stderr)
+        return 1
+
+    # scripts/ の実装は依存を import するので、依存を確かめてから読み込む。
+    if str(SCRIPTS) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS))
+    from check import run_check
+    from extract import run_extract
+    from show import run_show
+
     if args.command == "extract":
-        return run_extract(args.mode, args.source_id)
+        return run_extract(args.mode, args.source_id,
+                           repo_root=Path(repo_root) if repo_root else REPO_ROOT, model=model)
     if args.command == "show":
         return run_show(args.target)
     if args.command == "check":
@@ -37,4 +102,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    ensure_repo_venv()
     raise SystemExit(main())
