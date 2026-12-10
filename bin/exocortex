@@ -15,9 +15,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="exocortex")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_extract = sub.add_parser("extract", help="主張、原則、場面を抽出する")
+    p_extract = sub.add_parser("extract", help="出典から主張候補を作る")
     p_extract.add_argument("--mode", choices=["research", "grounded"], required=True,
-                           help="research: モデルの知識と Web 検索 / grounded: 原典テキスト")
+                           help="research: モデルの知識と Web 検索 / grounded: 原典の全文テキスト")
     p_extract.add_argument("source_id", help="出典 ID（例: release-it-2e）")
 
     p_show = sub.add_parser("show", help="棚と生成物の一覧と表示")

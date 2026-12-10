@@ -912,7 +912,7 @@ OCLC 1104662126（オンライン版レコード）、Open Library Work OL211567
 ### 注記
 
 注記: Pearson の目次には部の見出しが無く、章と章内の見出しだけが載っている。書店ページには Part 1: Reconsidering Documentation / Part 2: Living Documentation / Part 3: Runtime Documentation / Part 4: Refactorable Documentation / Part 5: Stable Documentation / Part 6: No Documentation / Part 7: Beyond Documentation / Part 8: Introducing Living Documentation という部名の一覧があるが、どの章がどの部に属するかは確認できなかったため、部への割り当ては付けず章＞節の階層で並べた。Pearson の目次に載る見出しをそのまま並べたため、章直下より下位の見出しも混ざる。
-注記: Pearson の目次抽出では一部の見出しがカンマ区切りで1行に潰れていたため、見出しごとに分割して並べた。末尾の "9780134689326 TOC 4/17/2019" は目次見出しではないため除いた。
+注記: Pearson の目次から取り出したテキストでは一部の見出しがカンマ区切りで1行に潰れていたため、見出しごとに分割して並べた。末尾の "9780134689326 TOC 4/17/2019" は目次見出しではないため除いた。
 
 ## 章ごとの主張要約
 

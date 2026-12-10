@@ -534,7 +534,7 @@ OCLC 1315555871（英語版第1版）、on1375006338（日本語版）。LCCN・
 ### 注記
 
 注記: 第2版（2026年、with Austin Parker、Part I. Introduction to Observability から始まる28章構成）とは別物であり、本目次は第1版の Part I. The Path to Observability から始まる22章構成である。
-注記: 目次 PDF のテキスト抽出では節（section）と小節（subsection）のインデント差が失われるため、章配下の見出しはすべて章の1段下に並べた。節／小節の区別は未確認。
+注記: 目次 PDF から取り出したテキストでは節（section）と小節（subsection）のインデント差が失われるため、章配下の見出しはすべて章の1段下に並べた。節／小節の区別は未確認。
 
 ## 章ごとの主張要約
 

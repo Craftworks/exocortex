@@ -526,7 +526,7 @@ Open Library ID、LCCN、OCLCは未確認。
 ### 注記
 
 注記: 第1版（全12章、第1章 "Reliable, Scalable, and Maintainable Applications"、"Partitioning"、Part I〜III あり）とは異なり、本目次は全14章で部（Part）の見出しがなく、Preface の後に第1〜14章、Glossary、Index という構成である。
-注記: 目次 PDF のテキスト抽出では節（section）と小節（subsection）のインデント差が失われるため、章配下の見出しはすべて章の1段下に並べた。節／小節の区別は未確認。
+注記: 目次 PDF から取り出したテキストでは節（section）と小節（subsection）のインデント差が失われるため、章配下の見出しはすべて章の1段下に並べた。節／小節の区別は未確認。
 
 ## 章ごとの主張要約
 

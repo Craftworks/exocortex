@@ -390,7 +390,7 @@ Open Library Work OL19541931W（初版からのWork）。LCCN・OCLCは未確認
 ### 注記
 
 注記: 第2版の副題は Automated Software Governance（第1版の副題 Support Constant Change とは異なる）。第1版（2017年、部なし8章）とは構成が異なり、本目次は3部9章構成である。
-注記: 目次 PDF のテキスト抽出では節（section）と小節（subsection）のインデント差が失われるため、章配下の見出しはすべて章の1段下に並べた。節／小節の区別は未確認。
+注記: 目次 PDF から取り出したテキストでは節（section）と小節（subsection）のインデント差が失われるため、章配下の見出しはすべて章の1段下に並べた。節／小節の区別は未確認。
 
 ## 章ごとの主張要約
 

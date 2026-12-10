@@ -415,7 +415,7 @@ Open Library Work OL39671094W、Edition OL54058212M。LCCN・OCLCは未確認。
 ### 注記
 
 注記: 部（Part）はなく、Preface の後に第1〜10章、Epilogue、Index という構成。Preface 配下の見出しは Open Library で確認した。
-注記: 目次 PDF のテキスト抽出では節（section）と小節（subsection）のインデント差が失われるため、章配下の見出しはすべて章の1段下に並べた。節／小節の区別は未確認。
+注記: 目次 PDF から取り出したテキストでは節（section）と小節（subsection）のインデント差が失われるため、章配下の見出しはすべて章の1段下に並べた。節／小節の区別は未確認。
 
 ## 章ごとの主張要約
 
