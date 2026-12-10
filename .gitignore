@@ -9,3 +9,7 @@ CLAUDE.md
 
 # private files
 /claims/
+
+# local issue tracker
+/.scratch/
+/docs/agents/
