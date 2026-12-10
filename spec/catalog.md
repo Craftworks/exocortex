@@ -78,6 +78,19 @@ editions:
 - 翻訳は `based_on_edition` で翻訳元の版を示す。翻訳元が不明な場合は `based_on_edition: unknown` と書き、本文の書誌メモに理由を残す。推測で埋めない
 - `authors` は版の中に置く。版によって著者が変わるため、出典の直下には置かない
 - `publisher` は無い場合 `null` とする（著者直販など）。`formats` の各要素は `isbn` か `url` のどちらかを持つ
+- `format` は `print`、`ebook`、`unknown` のいずれかとする。ISBN は分かっているが、紙と電子のどちらの形式のものかを確かめられない場合は `unknown` とする。推測で埋めない
+
+### 出典 ID の付け方
+
+書籍の出典 ID は、参照の正本にする版の書名から、次の規則で作る。
+
+- 副題は落とす。書名の `:` より後ろを副題とみなす（例：`Release It!: Design and Deploy Production-Ready Software` は `release-it`）
+- 書名に含まれる版の表記（`, 2nd Edition` など）は書名から外し、第2版以降なら末尾に `-<版>e` を付ける（例：`release-it-2e`）。第1版には付けない
+- 冠詞は落とさない（例：`a-philosophy-of-software-design-2e`、`the-pragmatic-programmer`）
+- 英字は小文字にし、単語をハイフンでつなぐ。アポストロフィは詰め（例：`The Programmer's Brain` は `the-programmers-brain`）、そのほかの記号は落とす。使う文字は ASCII の英小文字、数字、ハイフンだけである
+- catalog/ のどの種類にもすでにある出典 ID と同じになるときは、作者が付け直す
+
+書名を ASCII で書けない書籍（日本語の書籍など）の出典 ID は、作者が付ける。
 
 版のリストは翻訳目録ではない。次の3条件のいずれかに当たる版だけを載せる。
 
@@ -163,7 +176,7 @@ origin: own
 
 主張層、来歴記録の `unread_chapters`、抽出器は、章と節を次のように指す。
 
-- 章：目次の項目に番号があれば、その番号で指す（例：`1. Living in Production` と `10 Define Errors Out Of Existence` は、それぞれ `1` と `10`）。番号のない項目は、見出しの文字列そのもので指す（例：`Preface`）
+- 章：目次の項目に番号があれば、その番号で指す（例：`1. Living in Production` と `10 Define Errors Out Of Existence` は、それぞれ `1` と `10`）。番号のない項目は、見出しの文字列そのもので指す（例：`Preface`）。番号の後ろの区切り（`1. Living in Production` の `.` や `1: Introduction` の `:`）は、番号に含めない
 - 部：章のまとまり（例：`Part I — Create Stability`）は章として扱わず、章の指し方にも含めない
 - 節：章の直下の項目を、見出しの文字列そのもので指す（例：`Timeouts`）
 
