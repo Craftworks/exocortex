@@ -86,29 +86,37 @@ def screen(replies, candidates: list[dict], chapters: list[Chapter], lines: list
     dropped: list[tuple[dict, str, str]] = []
     used: dict[str, str] = {}
     for stage, stage_model in STAGE_MODELS.items():
-        passed = []
+        batches = []
+        calls = []
         for ref, group in groupby(candidates, key=lambda c: c["chapter"]):
-            in_chapter = list(group)
-            judged: dict[int, tuple[bool, str]] = {}
-            for step, model_id, batch in _route(stage, stage_model, in_chapter):
+            for step, model_id, batch in _route(stage, stage_model, list(group)):
                 used[step] = model_id
                 prompt = _build_prompt(stage, [(c["claim"], evidence_lines(c)) for c in batch], lines)
-                try:
-                    judgments = replies.ask(
-                        prompt, model_id=model_id, schema=_OUTPUT_SCHEMA,
-                        parse=partial(_parse, count=len(batch), where="出力"))
-                except BadOutput as e:
-                    raise BadOutput(f"章 {ref} の判定（{stage}）: {e}") from None
-                judged.update(zip(map(id, batch), judgments))
-            for candidate in in_chapter:
-                ok, reason = judged[id(candidate)]
-                if ok:
-                    passed.append(candidate)
-                else:
-                    dropped.append((candidate, stage, reason))
+                batches.append(batch)
+                calls.append(partial(_judge, replies, prompt, model_id=model_id,
+                                     count=len(batch), where=f"章 {ref} の判定（{stage}）"))
+        judged: dict[int, tuple[bool, str]] = {}
+        for batch, judgments in zip(batches, replies.gather(calls)):
+            judged.update(zip(map(id, batch), judgments))
+        passed = []
+        for candidate in candidates:
+            ok, reason = judged[id(candidate)]
+            if ok:
+                passed.append(candidate)
+            else:
+                dropped.append((candidate, stage, reason))
         candidates = passed
     order = (*STAGE_MODELS, ESCALATION)
     return candidates, dropped, {step: used[step] for step in order if step in used}
+
+
+def _judge(replies, prompt: str, *, model_id: str, count: int,
+           where: str) -> list[tuple[bool, str]]:
+    try:
+        return replies.ask(prompt, model_id=model_id, schema=_OUTPUT_SCHEMA,
+                           parse=partial(_parse, count=count, where="出力"))
+    except BadOutput as e:
+        raise BadOutput(f"{where}: {e}") from None
 
 
 def _route(stage: str, stage_model: str, candidates: list[dict]):

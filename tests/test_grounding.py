@@ -44,7 +44,8 @@ def ground(cli, repo, corpus, claude_on_path, workdir):
         replies = iter([reply_json(*c) for c in claims])
         model = FakeModel(reply=lambda prompt, model_id: next(replies),
                           judge=lambda stage, item: False)
-        return cli("extract", "--mode", "grounded", "synthetic-book", model=model)
+        return cli("extract", "--mode", "grounded", "--parallel", "1", "synthetic-book",
+                   model=model)
 
     return call
 
@@ -176,7 +177,7 @@ def test_each_call_gets_only_the_output_shape_and_its_chapter(cli, repo, corpus,
     ])
     model = FakeModel()
 
-    result = cli("extract", "--mode", "grounded", "synthetic-book", model=model)
+    result = cli("extract", "--mode", "grounded", "--parallel", "1", "synthetic-book", model=model)
 
     assert result.code == 0, result.err
     texts = ["\n".join(chapter_lines(workdir, ref)) for ref in ("1", "2")]

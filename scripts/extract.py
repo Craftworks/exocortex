@@ -1,4 +1,6 @@
 """抽出の実装。research と grounded の2方式。"""
+from __future__ import annotations
+
 import json
 import sys
 from collections import Counter
@@ -9,8 +11,8 @@ from pathlib import Path
 from extractor.chapters import split_chapters
 from extractor.drafts import NO_SECTIONS, UNCONFIRMED, Claim, render_citations, render_claims
 from extractor.errors import BadOutput, ExtractError
-from extractor.generate import (CANDIDATES_MODEL, ENFORCED_SCHEMA, OUTPUT_SCHEMA, build_prompt,
-                                parse_output)
+from extractor.generate import (CANDIDATES_MODEL, ENFORCED_SCHEMA, OUTPUT_SCHEMA, ChapterOutput,
+                                build_prompt, parse_output)
 from extractor.grounding import SUPPORTED, VERDICTS, Grounder
 from extractor.identify import check_slugs, drop_duplicates
 from extractor.model import ClaudeCodeModel
@@ -25,7 +27,7 @@ CANDIDATES_FILE = "candidates.json"
 DIGESTS_FILE = "digests.json"
 
 
-def run_extract(mode, source_id, *, repo_root: Path, model=None):
+def run_extract(mode, source_id, *, repo_root: Path, parallel: int, model=None):
     """抽出を実行する。model を省くと、本物のヘッドレスの Claude Code を使う。"""
     model = model if model is not None else ClaudeCodeModel()
     replies = None
@@ -38,7 +40,7 @@ def run_extract(mode, source_id, *, repo_root: Path, model=None):
         commit = framework_commit(repo_root)
         workdir, textized, split = _textize_into_workdir(plan, repo_root)
         lines = textized.reading_order()
-        replies = Replies(model, workdir)
+        replies = Replies(model, workdir, parallel=parallel)
         candidates, unreadable = _generate_candidates(replies, workdir, lines, split.chapters)
         passed, models = _sift(replies, candidates, split.chapters, lines)
         if replies.reused:
@@ -95,15 +97,11 @@ def _generate_candidates(replies, workdir: Path, lines: list[str], chapters):
     candidates: list[dict] = []
     digests = []
     unreadable = []
-    for chapter in chapters:
-        first, last = chapter.lines
-        prompt = build_prompt("\n".join(lines[first - 1:last]))
-        try:
-            output = replies.ask(prompt, model_id=CANDIDATES_MODEL, schema=OUTPUT_SCHEMA,
-                                 enforced=ENFORCED_SCHEMA,
-                                 parse=partial(parse_output, ref=chapter.ref))
-        except BadOutput as e:
-            print(f"章 {chapter.ref} を読めなかった: {e}", file=sys.stderr)
+    outputs = replies.gather(
+        [partial(_ask_chapter, replies, lines, chapter) for chapter in chapters])
+    for chapter, output in zip(chapters, outputs):
+        if isinstance(output, BadOutput):
+            print(f"章 {chapter.ref} を読めなかった: {output}", file=sys.stderr)
             unreadable.append(chapter.ref)
             continue
         digests.append({"chapter": chapter.ref} | output.digest)
@@ -127,6 +125,17 @@ def _generate_candidates(replies, workdir: Path, lines: list[str], chapters):
         summary += f"、照合していない {counts[None]}"
     print(f"主張候補: {len(candidates)} 件（{summary}）")
     return candidates, unreadable
+
+
+def _ask_chapter(replies, lines: list[str], chapter) -> ChapterOutput | BadOutput:
+    """章の候補抽出を呼ぶ。出力が形に合わなくても、ほかの章は続けるので、返り値にする。"""
+    first, last = chapter.lines
+    try:
+        return replies.ask(build_prompt("\n".join(lines[first - 1:last])),
+                           model_id=CANDIDATES_MODEL, schema=OUTPUT_SCHEMA,
+                           enforced=ENFORCED_SCHEMA, parse=partial(parse_output, ref=chapter.ref))
+    except BadOutput as e:
+        return e
 
 
 def _sift(replies, candidates: list[dict], chapters, lines: list[str]):

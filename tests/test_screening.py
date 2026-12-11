@@ -36,7 +36,8 @@ def screen(cli, repo, corpus, claude_on_path):
         model = FakeModel(reply=lambda prompt, model_id: next(replies))
         if judge:
             model.judge = judge
-        return cli("extract", "--mode", "grounded", "synthetic-book", model=model), model
+        return cli("extract", "--mode", "grounded", "--parallel", "1", "synthetic-book",
+                   model=model), model
 
     return call
 

@@ -27,7 +27,7 @@ def run(cli, repo, corpus):
         Section("Chapter 1", ["Topic A", "alpha first."]),
         Section("Chapter 2", ["Topic B", "delta second."]),
     ])
-    return lambda: cli("extract", "--mode", "grounded", "synthetic-book")
+    return lambda: cli("extract", "--mode", "grounded", "--parallel", "1", "synthetic-book")
 
 
 def chapter_reply(*claims: dict) -> dict:

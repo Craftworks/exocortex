@@ -27,7 +27,8 @@ def draft(cli, repo, corpus, claude_on_path):
         corpus.add_epub("synthetic-book", list(sections))
         replies = iter([reply_json(*c) for c in claims])
         model = FakeModel(reply=lambda prompt, model_id: next(replies))
-        return cli("extract", "--mode", "grounded", "synthetic-book", model=model)
+        return cli("extract", "--mode", "grounded", "--parallel", "1", "synthetic-book",
+                   model=model)
 
     return call
 

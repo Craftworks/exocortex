@@ -6,7 +6,7 @@
   呼び出せなければ ExtractError を投げる
 - ask(prompt, *, model_id, schema)：新しいセッションで prompt を渡し、schema の形の
   出力を JSON の文字列で返す。呼び出しに失敗したら ExtractError、出力が形に合わなければ
-  BadOutput を投げる
+  BadOutput を投げる。章の違う呼び出しは並列にするので、複数のスレッドから同時に呼ぶ
 """
 from __future__ import annotations
 

@@ -57,7 +57,8 @@ ALL_CALLS = ["章1", "章2", "actionability 章1", "actionability 章2",
 
 @pytest.fixture
 def run(cli, book):
-    return lambda model: cli("extract", "--mode", "grounded", "synthetic-book", model=model)
+    return lambda model: cli("extract", "--mode", "grounded", "--parallel", "1", "synthetic-book",
+                             model=model)
 
 
 def claim_ids(workdir) -> list[str]:

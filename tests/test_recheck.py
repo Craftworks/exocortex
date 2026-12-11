@@ -36,7 +36,8 @@ def draft(cli, repo, corpus, claude_on_path):
                             [candidate("defined away", slug="errors")]]
         replies = iter([reply_json(*c) for c in claims])
         model = FakeModel(reply=lambda prompt, model_id: next(replies))
-        result = cli("extract", "--mode", "grounded", "synthetic-book", model=model)
+        result = cli("extract", "--mode", "grounded", "--parallel", "1", "synthetic-book",
+                     model=model)
         assert result.code == 0, result.err
 
     return call
