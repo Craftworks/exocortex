@@ -19,6 +19,7 @@ from extractor.grounding import SUPPORTED, Grounder
 from extractor.preconditions import KINDS, find_catalog_entry, find_source_file
 from extractor.textize import sha256_file, textize
 from extractor.toc import read_toc
+from extractor.workdir import CITATIONS_FILE, CLAIMS_FILE, WORK_ROOT
 
 
 @dataclass(frozen=True)
@@ -63,17 +64,24 @@ def _targets(repo_root: Path) -> list[Target]:
     for kind in KINDS:
         for path in sorted((repo_root / "claims" / kind).glob("*.md")):
             # research 方式は原典と照合しない。mode が読めないファイルは、黙って飛ばさない。
-            if read_top_level(path).get("mode") == "research":
+            if _is_research(path):
                 continue
             citations = repo_root / "citations" / kind / path.name
             targets.append(Target(f"repo:claims/{kind}/{path.name}", path.stem, path, citations))
     tmp = os.environ.get("EXOCORTEX_TMP", "")
     if tmp:
-        for path in sorted(Path(tmp, "exocortex-work").glob("*/claims.md")):
+        for path in sorted(Path(tmp, WORK_ROOT).glob(f"*/{CLAIMS_FILE}")):
             source_id = path.parent.name
-            label = f"tmp:exocortex-work/{source_id}/claims.md"
-            targets.append(Target(label, source_id, path, path.with_name("citations.md")))
+            label = f"tmp:{WORK_ROOT}/{source_id}/{CLAIMS_FILE}"
+            targets.append(Target(label, source_id, path, path.with_name(CITATIONS_FILE)))
     return targets
+
+
+def _is_research(path: Path) -> bool:
+    try:
+        return read_top_level(path).get("mode") == "research"
+    except (OSError, UnicodeError):
+        return False  # 照合の対象に残して、読めないことを報告する
 
 
 def _recheck(target: Target, repo_root: Path) -> tuple[list[tuple[str, str]], int]:
@@ -83,13 +91,17 @@ def _recheck(target: Target, repo_root: Path) -> tuple[list[tuple[str, str]], in
     if provenance.get("mode") != "grounded":
         raise ExtractError("来歴記録の mode が、grounded でも research でもない")
     claims = read_claims(target.claims.read_text(encoding="utf-8"))
-    chapters = (read_citation_chapters(target.citations.read_text(encoding="utf-8"))
-                if target.citations.is_file() else {})
+    chapter_of = (read_citation_chapters(target.citations.read_text(encoding="utf-8"))
+                  if target.citations.is_file() else {})
     source = find_source_file(entry)
+    # citations にある主張は、すべて主張ファイルから読めることを確かめる。
+    read_ids = {claim.claim_id for claim in claims}
+    unread = [(claim_id, "citations にあるが、主張ファイルから読めない")
+              for claim_id in chapter_of if claim_id not in read_ids]
 
     def invalid(what: str):
         reason = f"{what}の SHA-256 が来歴記録と違う。行範囲は無効（照合していない）"
-        return [(_name(c, i), reason) for i, c in enumerate(claims, 1)], len(claims)
+        return [(_name(c, i), reason) for i, c in enumerate(claims, 1)] + unread, len(claims)
 
     # 原典ファイルが違うと分かれば、テキスト化しない。
     if sha256_file(source) != provenance.get("source_sha256"):
@@ -104,20 +116,16 @@ def _recheck(target: Target, repo_root: Path) -> tuple[list[tuple[str, str]], in
     refs = {chapter.ref for chapter in split.chapters}
     findings = []
     for i, claim in enumerate(claims, 1):
-        reason = _verify(claim, chapters.get(claim.claim_id or ""), refs, grounder)
+        reason = _verify(claim, chapter_of.get(claim.claim_id or ""), refs, grounder)
         if reason:
             findings.append((_name(claim, i), reason))
-    # citations にある主張は、すべて照合できたことを確かめる。
-    read = {claim.claim_id for claim in claims}
-    findings.extend((claim_id, "citations にあるが、主張ファイルから読めない")
-                    for claim_id in chapters if claim_id not in read)
-    return findings, len(claims)
+    return findings + unread, len(claims)
 
 
 def _verify(claim: RecordedClaim, ref: str | None, refs: set[str], grounder: Grounder) -> str | None:
     """照合し直して、所見があればその理由を返す。"""
     if claim.claim_id is None:
-        return "YAML のブロックに id がない"
+        return "id を持つ YAML のブロックが読めない"
     if ref is None:
         return "citations に行がなく、章が分からない"
     if ref not in refs:

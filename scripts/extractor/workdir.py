@@ -11,6 +11,11 @@ from pathlib import Path
 
 from extractor.errors import ExtractError
 
+# 一時的な場所の下で、出典ごとの作業場所を置くフォルダ。
+WORK_ROOT = "exocortex-work"
+CLAIMS_FILE = "claims.md"
+CITATIONS_FILE = "citations.md"
+
 
 def prepare_workdir(source_id: str, repo_root: Path) -> Path:
     tmp = os.environ.get("EXOCORTEX_TMP", "")
@@ -24,7 +29,7 @@ def prepare_workdir(source_id: str, repo_root: Path) -> Path:
             f"EXOCORTEX_TMP の {tmp_root} がリポジトリの中にある。リポジトリの外を指定する"
         )
     path = tmp_root
-    for name in ("exocortex-work", source_id):
+    for name in (WORK_ROOT, source_id):
         path = path / name
         _make_private_dir(path)
     return path

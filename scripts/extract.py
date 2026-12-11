@@ -16,12 +16,10 @@ from extractor.preconditions import check_preconditions, framework_commit
 from extractor.screening import screen
 from extractor.textize import textize
 from extractor.toc import read_toc
-from extractor.workdir import prepare_workdir, write_private
+from extractor.workdir import CITATIONS_FILE, CLAIMS_FILE, prepare_workdir, write_private
 
 CANDIDATES_FILE = "candidates.json"
 DIGESTS_FILE = "digests.json"
-CLAIMS_FILE = "claims.md"
-CITATIONS_FILE = "citations.md"
 
 
 def run_extract(mode, source_id, *, repo_root: Path, model=None):

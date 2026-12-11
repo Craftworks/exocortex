@@ -175,7 +175,10 @@ def test_claim_listed_in_citations_but_unreadable_is_a_finding(draft, cli, workd
     result = cli("check")
 
     assert result.code == 1
-    assert findings(result.out) == {"errors": "citations にあるが、主張ファイルから読めない"}
+    assert findings(result.out) == {
+        "2 番目の主張": "id を持つ YAML のブロックが読めない",
+        "errors": "citations にあるが、主張ファイルから読めない",
+    }
 
 
 # --- 原典がない環境 ---
@@ -244,3 +247,34 @@ def test_any_changed_character_of_the_full_text_is_detected(draft, cli, workdir,
     assert result.code == 1
     assert all(r.startswith("全文テキストの SHA-256") for r in findings(result.out).values())
     assert len(findings(result.out)) == 2
+
+
+# --- 手で編集して読めなくなったファイル ---
+
+
+@pytest.mark.parametrize("hash_changed", [False, True])
+def test_claim_with_an_unreadable_block_is_not_skipped_silently(draft, cli, workdir, hash_changed):
+    draft()
+    text = workdir.claims_file.read_text(encoding="utf-8")
+    workdir.claims_file.write_text(text.replace("```yaml", "``` yaml"), encoding="utf-8")
+    if hash_changed:
+        edit(workdir.claims_file, workdir.metadata()["text_sha256"], "0" * 64)
+    workdir.citations_file.unlink()
+
+    result = cli("check")
+
+    assert result.code == 1, result.out
+    assert "所見 2 件" in result.out
+    assert "1 番目の主張" in result.out and "2 番目の主張" in result.out
+
+
+def test_one_unreadable_file_does_not_stop_the_others(draft, cli, repo):
+    draft()
+    broken = repo.add_claims("another-book", mode="grounded")
+    broken.write_bytes(b"\xff\xfe")
+
+    result = cli("check")
+
+    assert result.code == 1
+    assert "repo:claims/books/another-book.md: エラー" in result.out
+    assert f"{DRAFT}: 接地検証 2 件、所見 0 件" in result.out

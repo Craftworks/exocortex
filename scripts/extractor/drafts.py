@@ -26,6 +26,7 @@ _YAML_UNPRINTABLE = re.compile("[\x7f-\x9f  ﻿￾￿]")
 _BLOCK_MARKER = re.compile(r"^(?:(\d+)(?=[.)])|(?=[#>*+=_`~<|\[\\-]))")
 
 
+_HEADING = re.compile(r"^## ", re.MULTILINE)
 _YAML_BLOCK = re.compile(r"^```yaml[ \t]*\n(.*?)^```[ \t]*$", re.MULTILINE | re.DOTALL)
 # 表の行の、区切りの | に続くセル。セルの中の | は \| と書く。
 _CELL = re.compile(r"\|((?:\\.|[^|\\])+)")
@@ -83,19 +84,31 @@ class RecordedClaim:
 
 
 def read_claims(text: str) -> list[RecordedClaim]:
-    claims = []
-    for block in _YAML_BLOCK.findall(text):
-        values = {}
-        for line in block.split("\n"):
-            key, colon, value = line.partition(":")
-            if colon:
-                values[key] = _read_value(value.strip())
-        claim_id = values.get("id")
-        claims.append(RecordedClaim(
-            claim_id if isinstance(claim_id, str) and claim_id else None,
-            values.get("anchors"), values.get("lines"),
-        ))
+    """主張ファイルの主張を、書かれた順に返す。
+
+    主張は1つの見出しを持つので、YAML のブロックが読めない見出しも、値のない主張として
+    数える。読めない主張が、照合から黙って漏れないようにするためである。
+    """
+    claims: list[RecordedClaim] = []
+    for number, section in enumerate(_HEADING.split(text)):
+        blocks = _YAML_BLOCK.findall(section)
+        if number and not blocks:  # 0番目は、最初の見出しより前
+            blocks = [""]
+        claims.extend(_read_block(block) for block in blocks)
     return claims
+
+
+def _read_block(block: str) -> RecordedClaim:
+    values = {}
+    for line in block.split("\n"):
+        key, colon, value = line.partition(":")
+        if colon:
+            values[key] = _read_value(value.strip())
+    claim_id = values.get("id")
+    return RecordedClaim(
+        claim_id if isinstance(claim_id, str) and claim_id else None,
+        values.get("anchors"), values.get("lines"),
+    )
 
 
 def read_citation_chapters(text: str) -> dict[str, str]:
