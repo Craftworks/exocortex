@@ -1,8 +1,8 @@
 """章ごとの候補抽出。モデルへの入力を組み立て、返ってきた出力を読む。
 
 渡すのは、出力の形とその章の本文だけである。目録、既存の主張ファイル、citations は
-渡さない。モデルが書くのは、主張の文、スラッグの案、照合に使う句、章のダイジェスト
-だけで、章と行範囲はコードが付ける。
+渡さない。モデルが書くのは、主張の文、スラッグの案、照合に使う句、確信度と対立の印、
+章のダイジェストだけで、章と行範囲はコードが付ける。
 
 出力は、出力の形に合わなければエラーにする。エラーの文には、モデルが書いた値を
 含めない。原典の文が混じりうるからである。
@@ -15,6 +15,7 @@ import unicodedata
 from dataclasses import dataclass
 
 from extractor.errors import ExtractError
+from extractor.output_shape import boolean, fields, load_json, one_line, one_line_string, string
 
 # 章ごとの候補抽出に使うモデル（Sonnet 級）。
 CANDIDATES_MODEL = "claude-sonnet-5-5"
@@ -43,7 +44,7 @@ OUTPUT_SCHEMA = {
             "items": {
                 "type": "object",
                 "additionalProperties": False,
-                "required": ["claim", "slug", "anchors"],
+                "required": ["claim", "slug", "anchors", "low_confidence", "conflict"],
                 "properties": {
                     "claim": {
                         "type": "string",
@@ -68,6 +69,14 @@ OUTPUT_SCHEMA = {
                             "本文にそのまま現れる、固有名詞・用語・数を含む短い句。"
                             f"1つは{MAX_ANCHOR_CHARS}文字以内、英語は{MAX_ANCHOR_WORDS}語以内"
                         ),
+                    },
+                    "low_confidence": {
+                        "type": "boolean",
+                        "description": "本文がこの判断を主張していると言い切れる自信がなければ true",
+                    },
+                    "conflict": {
+                        "type": "boolean",
+                        "description": "知っている限りで、ほかの書籍や広く知られた考えと対立するなら true",
                     },
                 },
             },
@@ -111,6 +120,8 @@ class Candidate:
     claim: str
     slug: str
     anchors: list[str]
+    low_confidence: bool
+    conflict: bool
 
 
 @dataclass(frozen=True)
@@ -126,19 +137,15 @@ def build_prompt(chapter_text: str) -> str:
 def parse_output(reply: str, ref: str) -> ChapterOutput:
     """章 ref の呼び出しの出力を読む。出力の形に合わなければ ExtractError を投げる。"""
     where = f"章 {ref} の出力"
-    try:
-        data = json.loads(reply)
-    except (ValueError, RecursionError):
-        raise ExtractError(f"{where}が JSON ではない") from None
-    claims, digest = _fields(data, ("claims", "digest"), where)
+    claims, digest = fields(load_json(reply, where), ("claims", "digest"), where)
     if not isinstance(claims, list):
         raise ExtractError(f"{where}の claims が一覧ではない")
-    summary, concepts, references = _fields(
+    summary, concepts, references = fields(
         digest, ("summary", "concepts", "references"), f"{where}の digest")
     return ChapterOutput(
         [_candidate(c, f"{where}の claims の {i} 番目") for i, c in enumerate(claims, 1)],
         {
-            "summary": _string(summary, MAX_SUMMARY_CHARS, f"{where}の summary"),
+            "summary": string(summary, MAX_SUMMARY_CHARS, f"{where}の summary"),
             "concepts": _digest_items(concepts, f"{where}の concepts"),
             "references": _digest_items(references, f"{where}の references"),
         },
@@ -146,11 +153,14 @@ def parse_output(reply: str, ref: str) -> ChapterOutput:
 
 
 def _candidate(value, where: str) -> Candidate:
-    claim, slug, anchors = _fields(value, ("claim", "slug", "anchors"), where)
+    claim, slug, anchors, low_confidence, conflict = fields(
+        value, ("claim", "slug", "anchors", "low_confidence", "conflict"), where)
     return Candidate(
-        _one_line_string(claim, MAX_CLAIM_CHARS, f"{where}の claim"),
-        _one_line_string(slug, MAX_SLUG_CHARS, f"{where}の slug"),
+        one_line_string(claim, MAX_CLAIM_CHARS, f"{where}の claim"),
+        one_line_string(slug, MAX_SLUG_CHARS, f"{where}の slug"),
         _anchors(anchors, f"{where}の anchors"),
+        boolean(low_confidence, f"{where}の low_confidence"),
+        boolean(conflict, f"{where}の conflict"),
     )
 
 
@@ -162,7 +172,7 @@ def _anchors(value, where: str) -> list[str]:
 
 def _anchor(value, where: str) -> str:
     # まとめても、照合の結果は変わらない。
-    anchor = _one_line(value, where)
+    anchor = one_line(value, where)
     if any(unicodedata.east_asian_width(c) in "WF" for c in anchor):
         too_long = len(anchor) > MAX_ANCHOR_CHARS
     else:
@@ -179,38 +189,4 @@ def _anchor(value, where: str) -> str:
 def _digest_items(value, where: str) -> list[str]:
     if not isinstance(value, list) or len(value) > MAX_DIGEST_ITEMS:
         raise ExtractError(f"{where}は、{MAX_DIGEST_ITEMS}件までの一覧にする")
-    return [_string(v, MAX_DIGEST_ITEM_CHARS, where) for v in value]
-
-
-def _fields(value, names: tuple[str, ...], where: str) -> list:
-    """value が names のキーだけを持つオブジェクトなら、値を names の順に返す。"""
-    if not isinstance(value, dict) or set(value) != set(names):
-        raise ExtractError(f"{where}は、{'、'.join(names)} だけを持つオブジェクトにする")
-    return [value[name] for name in names]
-
-
-def _string(value, max_chars: int, where: str) -> str:
-    text = _text(value, where)
-    if len(text) > max_chars:
-        raise ExtractError(f"{where}が、上限の{max_chars}文字を超えた")
-    return text
-
-
-def _one_line_string(value, max_chars: int, where: str) -> str:
-    return _string(_one_line(value, where), max_chars, where)
-
-
-def _one_line(value, where: str) -> str:
-    """改行や連続する空白を、1つの空白にまとめる。案の見出しや表の行が崩れないようにする。"""
-    return " ".join(_text(value, where).split())
-
-
-def _text(value, where: str) -> str:
-    """見える文字がある、UTF-8 で書ける文字列。"""
-    if not isinstance(value, str) or not value.strip():
-        raise ExtractError(f"{where}が、空でない文字列ではない")
-    try:
-        value.encode("utf-8")
-    except UnicodeEncodeError:
-        raise ExtractError(f"{where}に、UTF-8 で書けない文字がある") from None
-    return value
+    return [string(v, MAX_DIGEST_ITEM_CHARS, where) for v in value]

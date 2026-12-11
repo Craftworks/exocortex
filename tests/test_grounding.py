@@ -27,7 +27,8 @@ CHAPTER_TWO = ["Errors can be defined away.", "Masking handles exceptions low do
 def ground(cli, repo, corpus, claude_on_path, workdir):
     """章ごとの本文と、章ごとに返す候補を与えて抽出し、結果を返す。
 
-    claims の i 番目は、i+1 章の呼び出しに返す。
+    claims の i 番目は、i+1 章の呼び出しに返す。判定ではすべて落とすので、
+    照合の結果は、すべての候補について候補ファイルに残る。
     """
 
     def call(claims: list[list[dict]], bodies=(CHAPTER_ONE, CHAPTER_TWO), extra=()):
@@ -40,7 +41,8 @@ def ground(cli, repo, corpus, claude_on_path, workdir):
             Section("Index", list(extra)),
         ])
         replies = iter([reply_json(*c) for c in claims])
-        model = FakeModel(reply=lambda prompt, model_id: next(replies))
+        model = FakeModel(reply=lambda prompt, model_id: next(replies),
+                          judge=lambda stage, item: False)
         return cli("extract", "--mode", "grounded", "synthetic-book", model=model)
 
     return call
@@ -62,6 +64,8 @@ def test_anchors_in_the_chapter_are_supported_with_the_smallest_range(ground, wo
     assert workdir.candidates() == [{
         "chapter": "1", "slug": "deep", "claim": "深くする。",
         "anchors": ["Deep modules", "42 details"], "verdict": "supported",
+        "low_confidence": False, "conflict": False,
+        "dropped": "actionability", "reason": "偽物の理由",
         "lines": [line_number(workdir, CHAPTER_ONE[0]), line_number(workdir, CHAPTER_ONE[2])],
     }]
 
@@ -182,7 +186,7 @@ def test_each_call_gets_only_the_output_shape_and_its_chapter(cli, repo, corpus,
     for marker in ("RESEARCH-CLAIM", "CITATIONS", "synthetic-book", "Synthetic Book", "Topic",
                    "modules", "zebra"):
         assert marker not in shape
-    for field in ("claim", "slug", "anchors", "digest"):
+    for field in ("claim", "slug", "anchors", "low_confidence", "conflict", "digest"):
         assert f'"{field}"' in shape
     assert {call.model_id for call in model.calls} == {"claude-sonnet-5-5"}
 
@@ -249,6 +253,8 @@ def _reply(**overrides) -> str:
     _reply(extra="SECRET"),
     _reply(claims="SECRET"),
     _reply(claims=[{"claim": "x", "slug": "y"}]),
+    _reply(claims=[candidate("a") | {"low_confidence": "SECRET"}]),
+    _reply(claims=[candidate("a") | {"conflict": 1}]),
     _reply(claims=[candidate("a") | {"lines": [1, 2]}]),  # 行範囲はモデルに書かせない
     _reply(claims=[candidate("a") | {"chapter": "9"}]),
     _reply(claims=[candidate("a", claim="SECRET" * 100)]),

@@ -46,7 +46,8 @@ def test_claims_draft_records_how_it_was_made(draft, repo, workdir):
         "source_sha256": metadata["source_sha256"],
         "text_sha256": metadata["text_sha256"],
         "unread_chapters": ["2"],
-        "models": {"candidates": "claude-sonnet-5-5"},
+        "models": {"candidates": "claude-sonnet-5-5", "actionability": "claude-sonnet-5-5",
+                   "usefulness": "claude-opus-5-5"},
     }
 
 
@@ -57,12 +58,13 @@ def test_claims_draft_holds_supported_candidates_only(draft, workdir):
     ]])
 
     assert result.code == 0, result.err
-    [record, _] = workdir.candidates()
+    [record] = workdir.candidates()
+    assert (record["slug"], record["dropped"]) == ("ghost", "grounding")
     _, claims = workdir.claims_draft()
     assert claims == [(
         "synthetic-book#deep",
         {"id": "synthetic-book#deep", "status": "adopted",
-         "anchors": ["Deep modules"], "lines": record["lines"]},
+         "anchors": ["Deep modules"], "lines": claims[0][1]["lines"]},
         "モジュールは深くする。",
     )]
 
@@ -237,9 +239,7 @@ MARKUP = st.sampled_from(["## 見出し", "```yaml", "---", "- 一覧", "1. 番�
                           "一行目\n\n## 二行目", "a | b", "true", "x\x7f\u2028y"])
 CANDIDATES = st.lists(
     st.tuples(
-        st.one_of(MARKUP, FREE).map(lambda t: t + " CLM"),
-        # 印と重ならないように、スラッグには大文字を使わない。
-        st.one_of(MARKUP, FREE).map(str.lower).filter(lambda t: len(t) <= 60),
+        st.one_of(MARKUP, FREE),
         st.lists(st.sampled_from([*PLANTED, "no such phrase"]), min_size=1, max_size=3),
     ),
     max_size=5,
@@ -253,25 +253,28 @@ CANDIDATES = st.lists(
 )
 @given(given_candidates=CANDIDATES)
 def test_drafts_read_back_as_written_and_citations_hold_no_body(draft, workdir, given_candidates):
+    # 番号を付けて、重複の除去とスラッグの一意性で落ちないようにする。
+    numbered = [(f"{claim} CLM{i}", f"slug-{i}", anchors)
+                for i, (claim, anchors) in enumerate(given_candidates)]
+
     result = draft(
-        [[candidate(*anchors, claim=claim, slug=slug)
-          for claim, slug, anchors in given_candidates]],
+        [[candidate(*anchors, claim=claim, slug=slug) for claim, slug, anchors in numbered]],
         sections=[chapter(1, "Topic A", PLANTED)],
     )
 
     assert result.code == 0, result.err
     # 空白の並びは1つにまとめて記録する。
     expected = [
-        (f"synthetic-book#{' '.join(slug.split())}", anchors, " ".join(claim.split()))
-        for claim, slug, anchors in given_candidates if "no such phrase" not in anchors
+        (f"synthetic-book#{slug}", anchors, " ".join(claim.split()))
+        for claim, slug, anchors in numbered if "no such phrase" not in anchors
     ]
     provenance, claims = workdir.claims_draft()
     assert provenance["text_sha256"] == workdir.metadata()["text_sha256"]
     assert provenance["unread_chapters"] == []
-    lines = [r["lines"] for r in workdir.candidates() if r["verdict"] == "supported"]
-    assert claims == [
-        (claim_id, {"id": claim_id, "status": "adopted", "anchors": anchors, "lines": found}, text)
-        for (claim_id, anchors, text), found in zip(expected, lines, strict=True)
+    # 行範囲の正しさは、接地検証のテストで確かめる。
+    assert [(claim_id, block | {"lines": None}, text) for claim_id, block, text in claims] == [
+        (claim_id, {"id": claim_id, "status": "adopted", "anchors": anchors, "lines": None}, text)
+        for claim_id, anchors, text in expected
     ]
     assert workdir.citations_draft() == [[claim_id, "1", "—"] for claim_id, _, _ in expected]
     published = workdir.citations_file.read_text(encoding="utf-8")

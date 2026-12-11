@@ -10,8 +10,10 @@ from extractor.drafts import NO_SECTIONS, UNCONFIRMED, Claim, render_citations, 
 from extractor.errors import ExtractError
 from extractor.generate import CANDIDATES_MODEL, build_prompt, parse_output
 from extractor.grounding import SUPPORTED, VERDICTS, Grounder
+from extractor.identify import check_slugs, drop_duplicates
 from extractor.model import ClaudeCodeModel
 from extractor.preconditions import check_preconditions, framework_commit
+from extractor.screening import screen
 from extractor.textize import textize
 from extractor.toc import read_toc
 from extractor.workdir import prepare_workdir, write_private
@@ -33,13 +35,15 @@ def run_extract(mode, source_id, *, repo_root: Path, model=None):
         model.check_available()
         commit = framework_commit(repo_root)
         workdir, textized, split = _textize_into_workdir(plan, repo_root)
-        candidates = _generate_candidates(model, workdir, textized.reading_order(), split.chapters)
-        provenance = _provenance(plan, repo_root, commit, textized, split)
-        _write_drafts(workdir, provenance, split.chapters, candidates)
+        lines = textized.reading_order()
+        candidates = _generate_candidates(model, workdir, lines, split.chapters)
+        passed, dropped, models = _sift(model, candidates, split.chapters, lines)
+        provenance = _provenance(plan, repo_root, commit, textized, split, models)
+        _write_drafts(workdir, provenance, split.chapters, passed)
+        _write_dropped(workdir, candidates, dropped)
     except ExtractError as e:
         print(f"exocortex extract: エラー: {e}", file=sys.stderr)
         return 1
-    print("重複の除去とふるい分けは、まだ実装していない")
     return 0
 
 
@@ -70,7 +74,7 @@ def _textize_into_workdir(plan, repo_root: Path):
 
 
 def _generate_candidates(model, workdir: Path, lines: list[str], chapters) -> list[dict]:
-    """章ごとに候補を作り、接地検証の結果を付けて、作業場所に書く。"""
+    """章ごとに候補を作り、接地検証の結果を付ける。ダイジェストは作業場所に書く。"""
     grounder = Grounder(chapters, lines)
     candidates: list[dict] = []
     digests = []
@@ -87,7 +91,6 @@ def _generate_candidates(model, workdir: Path, lines: list[str], chapters) -> li
             if result.reason:
                 record["reason"] = result.reason
             candidates.append(record)
-    _write_json(workdir / CANDIDATES_FILE, candidates)
     _write_json(workdir / DIGESTS_FILE, digests)
     counts = Counter(c["verdict"] for c in candidates)
     summary = "、".join(f"{v} {counts[v]}" for v in VERDICTS)
@@ -95,7 +98,24 @@ def _generate_candidates(model, workdir: Path, lines: list[str], chapters) -> li
     return candidates
 
 
-def _provenance(plan, repo_root: Path, commit: str, textized, split) -> dict:
+def _sift(model, candidates: list[dict], chapters, lines: list[str]):
+    """照合、重複の除去、スラッグの確認、ふるい分けの順に落とす。
+
+    (通った候補, 落とした候補の {id: (工程, 理由)}, 判定に使ったモデル) を返す。
+    """
+    dropped = {
+        id(c): ("grounding", c["reason"]) for c in candidates if c["verdict"] != SUPPORTED
+    }
+    remaining = [c for c in candidates if c["verdict"] == SUPPORTED]
+    for stage, check in (("duplicate", drop_duplicates), ("slug", check_slugs)):
+        remaining, rejected = check(remaining)
+        dropped.update({id(c): (stage, reason) for c, reason in rejected})
+    passed, rejected_by_model, models = screen(model, remaining, chapters, lines)
+    dropped.update({id(c): (stage, reason) for c, stage, reason in rejected_by_model})
+    return passed, dropped, models
+
+
+def _provenance(plan, repo_root: Path, commit: str, textized, split, models: dict) -> dict:
     """主張ファイルの案の来歴記録。inputs は、抽出が読んだファイルだけである。"""
     return {
         "id": plan.entry.source_id,
@@ -105,18 +125,15 @@ def _provenance(plan, repo_root: Path, commit: str, textized, split) -> dict:
         "source_sha256": textized.metadata["source_sha256"],
         "text_sha256": textized.metadata["text_sha256"],
         "unread_chapters": split.unread,
-        "models": {"candidates": CANDIDATES_MODEL},
+        "models": {"candidates": CANDIDATES_MODEL} | models,
     }
 
 
-def _write_drafts(workdir: Path, provenance: dict, chapters, candidates: list[dict]) -> None:
-    """照合を通った候補を、主張ファイルと citations の案にする。claims/ と citations/ には書かない。"""
+def _write_drafts(workdir: Path, provenance: dict, chapters, passed: list[dict]) -> None:
+    """ふるい分けを通った候補を、主張ファイルと citations の案にする。claims/ と citations/ には書かない。"""
     source_id = provenance["id"]
     by_ref = {chapter.ref: chapter for chapter in chapters}
-    claims = [
-        _claim(source_id, by_ref[c["chapter"]], c)
-        for c in candidates if c["verdict"] == SUPPORTED
-    ]
+    claims = [_claim(source_id, by_ref[c["chapter"]], c) for c in passed]
     drafts = {
         CLAIMS_FILE: render_claims(provenance, claims),
         CITATIONS_FILE: render_citations(source_id, claims),
@@ -124,6 +141,19 @@ def _write_drafts(workdir: Path, provenance: dict, chapters, candidates: list[di
     for name, text in drafts.items():
         write_private(workdir / name, text)
     print(f"主張ファイルと citations の案: {workdir}（{len(claims)} 件）")
+
+
+def _write_dropped(workdir: Path, candidates: list[dict], dropped: dict) -> None:
+    """主張にしなかった候補を、落ちた工程と理由を付けて、候補ファイルに章の順で書く。"""
+    records = []
+    for candidate in candidates:
+        if id(candidate) in dropped:
+            stage, reason = dropped[id(candidate)]
+            records.append(candidate | {"dropped": stage, "reason": reason})
+    _write_json(workdir / CANDIDATES_FILE, records)
+    counts = Counter(r["dropped"] for r in records)
+    summary = "、".join(f"{stage} {n}" for stage, n in counts.items()) or "なし"
+    print(f"候補ファイルに落とした候補: {len(records)} 件（{summary}）")
 
 
 def _claim(source_id: str, chapter, candidate: dict) -> Claim:
