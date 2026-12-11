@@ -9,7 +9,8 @@ from pathlib import Path
 from extractor.chapters import split_chapters
 from extractor.drafts import NO_SECTIONS, UNCONFIRMED, Claim, render_citations, render_claims
 from extractor.errors import BadOutput, ExtractError
-from extractor.generate import CANDIDATES_MODEL, OUTPUT_SCHEMA, build_prompt, parse_output
+from extractor.generate import (CANDIDATES_MODEL, ENFORCED_SCHEMA, OUTPUT_SCHEMA, build_prompt,
+                                parse_output)
 from extractor.grounding import SUPPORTED, VERDICTS, Grounder
 from extractor.identify import check_slugs, drop_duplicates
 from extractor.model import ClaudeCodeModel
@@ -99,6 +100,7 @@ def _generate_candidates(replies, workdir: Path, lines: list[str], chapters):
         prompt = build_prompt("\n".join(lines[first - 1:last]))
         try:
             output = replies.ask(prompt, model_id=CANDIDATES_MODEL, schema=OUTPUT_SCHEMA,
+                                 enforced=ENFORCED_SCHEMA,
                                  parse=partial(parse_output, ref=chapter.ref))
         except BadOutput as e:
             print(f"章 {chapter.ref} を読めなかった: {e}", file=sys.stderr)
@@ -109,8 +111,7 @@ def _generate_candidates(replies, workdir: Path, lines: list[str], chapters):
             record = {"chapter": chapter.ref} | asdict(candidate)
             candidates.append(record)
             if not candidate.anchors:
-                _drop(record, "anchors", "照合に使える句がない。どの句も、上限に収まる所で切れない")
-                continue
+                continue  # 照合できない。_sift で落とす
             result = grounder.verify(chapter.ref, candidate.anchors)
             record["verdict"] = result.verdict
             if result.lines:
@@ -122,23 +123,23 @@ def _generate_candidates(replies, workdir: Path, lines: list[str], chapters):
     _write_json(workdir / DIGESTS_FILE, digests)
     counts = Counter(c.get("verdict") for c in candidates)
     summary = "、".join(f"{v} {counts[v]}" for v in VERDICTS)
+    if counts[None]:
+        summary += f"、照合していない {counts[None]}"
     print(f"主張候補: {len(candidates)} 件（{summary}）")
     return candidates, unreadable
 
 
 def _sift(replies, candidates: list[dict], chapters, lines: list[str]):
-    """照合、重複の除去、スラッグの確認、ふるい分けの順に落とす。
-
-    照合に使える句がない候補は、照合の前に落としてある。
+    """照合に使える句、照合、重複の除去、スラッグの確認、ふるい分けの順に落とす。
 
     落とした候補には、dropped（落ちた工程）と reason（理由）を書き足す。
     (通った候補, 判定に使ったモデル) を返す。
     """
     remaining = []
     for candidate in candidates:
-        if "dropped" in candidate:
-            continue
-        if candidate["verdict"] == SUPPORTED:
+        if not candidate["anchors"]:
+            _drop(candidate, "anchors", "照合に使える句がない。どの句も、上限に収まる所で切れない")
+        elif candidate["verdict"] == SUPPORTED:
             remaining.append(candidate)
         else:
             _drop(candidate, "grounding", candidate["reason"])

@@ -248,6 +248,7 @@ def test_a_phrase_over_the_limits_is_cut_to_its_head(ground, workdir, anchor, ke
     "x" * 41,  # 空白のない長い文字列は、切る所がない
     "see " + "x" * 41,  # 長い語を含む句は、手前で切らずに外す
     "x" * 41 + "あ",  # 全角の文字があっても同じ
+    "設計の原則 " + "x" * 41,
 ])
 def test_a_phrase_that_cannot_be_cut_is_left_out(ground, workdir, unusable):
     result = ground([[candidate("Deep modules", unusable)], []])
@@ -271,6 +272,22 @@ def test_a_candidate_with_no_usable_phrase_is_dropped_with_a_reason(ground, work
     # 照合していないので、照合の結果は書かない。
     assert "verdict" not in dropped and "lines" not in dropped
     assert "x" * 41 not in workdir.candidates_file.read_text(encoding="utf-8")
+
+
+def test_the_model_is_not_held_to_the_limits_that_the_code_applies(cli, repo, corpus,
+                                                                   claude_on_path):
+    # 呼び出しの出力の形で句の数や長さを縛ると、超えた章が、切り詰める前に失われる。
+    repo.add_catalog("synthetic-book")
+    corpus.add_epub("synthetic-book")
+    model = FakeModel()
+
+    assert cli("extract", "--mode", "grounded", "synthetic-book", model=model).code == 0
+
+    [call] = model.calls
+    anchors = call.schema["properties"]["claims"]["items"]["properties"]["anchors"]
+    assert "maxItems" not in anchors and "maxLength" not in anchors["items"]
+    # モデルには、これまでどおり上限を伝える。
+    assert '"maxItems": 3' in call.prompt
 
 
 def test_only_the_first_three_phrases_are_used(ground, workdir):

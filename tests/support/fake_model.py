@@ -53,6 +53,7 @@ def stage_of(prompt: str) -> str:
 class Call:
     prompt: str
     model_id: str
+    schema: dict
 
 
 @dataclass
@@ -72,7 +73,7 @@ class FakeModel:
         return None
 
     def ask(self, prompt: str, *, model_id: str, schema: dict) -> str:
-        self.calls.append(Call(prompt=prompt, model_id=model_id))
+        self.calls.append(Call(prompt=prompt, model_id=model_id, schema=schema))
         items = judged_items(prompt)
         if items is not None:
             stage = stage_of(prompt)

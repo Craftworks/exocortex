@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import copy
 import json
 import re
 import unicodedata
@@ -109,6 +110,17 @@ OUTPUT_SCHEMA = {
     },
 }
 
+def _without_anchor_limits(schema: dict) -> dict:
+    relaxed = copy.deepcopy(schema)
+    anchors = relaxed["properties"]["claims"]["items"]["properties"]["anchors"]
+    del anchors["maxItems"], anchors["items"]["maxLength"]
+    return relaxed
+
+
+# 呼び出しで守らせる形。句の数と長さは縛らない。縛ると、超えた章の出力が
+# コードに届かない。上限は、プロンプトの OUTPUT_SCHEMA で伝え、コードで収める。
+ENFORCED_SCHEMA = _without_anchor_limits(OUTPUT_SCHEMA)
+
 _PREAMBLE = (
     "次の JSON Schema に沿う JSON だけを出力する。\n\n"
     + json.dumps(OUTPUT_SCHEMA, ensure_ascii=False, indent=2)
@@ -203,22 +215,24 @@ def _truncate(anchor: str) -> str | None:
     if _within_limits(anchor):
         return anchor
     if _is_wide(anchor):
-        ends = [end for end in range(MAX_ANCHOR_CHARS, 0, -1)
-                if not splits_word(anchor[end - 1], anchor[end:end + 1])]
-    elif any(len(w) > MAX_ANCHOR_CHARS for w in _WORD_BREAK.split(anchor)[:MAX_ANCHOR_WORDS]):
-        return None  # 長い語の手前では切らない
+        cuts = [i for i in range(len(anchor) + 1)
+                if not splits_word(anchor[max(i - 1, 0):i], anchor[i:i + 1])]
+        words = [anchor[a:b] for a, b in zip(cuts, cuts[1:]) if a < MAX_ANCHOR_CHARS]
+        ends = [i for i in cuts if i <= MAX_ANCHOR_CHARS]
     else:
-        breaks = [m.start() for m in _WORD_BREAK.finditer(anchor)]
-        ends = breaks[:MAX_ANCHOR_WORDS][::-1]
+        words = _WORD_BREAK.split(anchor)[:MAX_ANCHOR_WORDS]
+        ends = [m.start() for m in _WORD_BREAK.finditer(anchor)][:MAX_ANCHOR_WORDS]
+    if any(len(word) > MAX_ANCHOR_CHARS for word in words):
+        return None  # 長い語の手前で切って残すことはしない
     whole = normalize(anchor)
-    for end in ends:
+    for end in reversed(ends):
         head = anchor[:end].rstrip()
-        if head and _within_limits(head) and _heads(normalize(head), whole):
+        if head and _within_limits(head) and _is_word_prefix(normalize(head), whole):
             return head
     return None
 
 
-def _heads(head: str, whole: str) -> bool:
+def _is_word_prefix(head: str, whole: str) -> bool:
     """正規化した head が、正規化した whole の先頭に、語の切れ目まで現れるか。"""
     return whole.startswith(head) and not splits_word(head[-1], whole[len(head):len(head) + 1])
 
