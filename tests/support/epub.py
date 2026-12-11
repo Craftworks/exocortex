@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import zipfile
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from html import escape
 from pathlib import Path
@@ -45,18 +46,28 @@ def build_epub(
     *,
     title: str = "Synthetic Book",
     lang: str = "en",
+    authors: Sequence[str] = (),
+    publisher: str | None = None,
+    date: str | None = None,
+    identifiers: Sequence[str] = (),
     extra_files: dict[str, bytes] | None = None,
 ) -> Path:
     """sections を読む順番に並べた EPUB 3 を path に書く。EPUB 2 の NCX も添える。
 
+    identifiers は、組み立てる EPUB が必ず持つ UUID のほかに足す識別子である。
     extra_files は、画像のように manifest に載せないファイルを、ZIP の中の名前で足す。
     """
     path.parent.mkdir(parents=True, exist_ok=True)
+    elements = [("identifier", value) for value in identifiers]
+    elements += [("creator", author) for author in authors]
+    elements += [("publisher", publisher)] if publisher is not None else []
+    elements += [("date", date)] if date is not None else []
+    extra_metadata = "".join(f"\n    <dc:{tag}>{escape(value)}</dc:{tag}>" for tag, value in elements)
     names = [f"section-{i:03d}.xhtml" for i in range(1, len(sections) + 1)]
     with zipfile.ZipFile(path, "w") as zf:
         _add(zf, "mimetype", "application/epub+zip", compress=False)
         _add(zf, "META-INF/container.xml", _CONTAINER)
-        _add(zf, "OEBPS/content.opf", _opf(title, lang, names))
+        _add(zf, "OEBPS/content.opf", _opf(title, lang, names, extra_metadata))
         _add(zf, "OEBPS/nav.xhtml", _nav(title, lang, sections, names))
         _add(zf, "OEBPS/toc.ncx", _ncx(title, sections, names))
         for section, name in zip(sections, names):
@@ -81,7 +92,7 @@ _CONTAINER = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
-def _opf(title: str, lang: str, names: list[str]) -> str:
+def _opf(title: str, lang: str, names: list[str], extra_metadata: str) -> str:
     items = "\n".join(
         f'    <item id="s{i}" href="{n}" media-type="application/xhtml+xml"/>'
         for i, n in enumerate(names, 1)
@@ -92,7 +103,7 @@ def _opf(title: str, lang: str, names: list[str]) -> str:
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:identifier id="bookid">urn:uuid:00000000-0000-4000-8000-000000000000</dc:identifier>
     <dc:title>{escape(title)}</dc:title>
-    <dc:language>{lang}</dc:language>
+    <dc:language>{lang}</dc:language>{extra_metadata}
     <meta property="dcterms:modified">2026-01-01T00:00:00Z</meta>
   </metadata>
   <manifest>

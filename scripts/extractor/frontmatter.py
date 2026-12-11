@@ -1,7 +1,7 @@
 """Markdown ファイルの先頭の frontmatter から、抽出器が使う値を読む。
 
 YAML のパーサは依存に入れていない。要るのは `status` や `mode` のような最上位の
-スカラー値と、目録の参照の正本の版の項目だけなので、それだけを読む。
+スカラー値と、目録の版の項目だけなので、それだけを読む。
 """
 from __future__ import annotations
 
@@ -20,12 +20,17 @@ def read_top_level(path: Path) -> dict[str, str]:
             continue
         key, sep, value = line.partition(":")
         if sep:
-            values[key.strip()] = _unquote(value.strip())
+            values[key.strip()] = unquote(value.strip())
     return values
 
 
 def read_reference_edition(path: Path) -> dict[str, str]:
-    """`editions` のうち `reference: true` の版の項目。版がなければ空の辞書を返す。
+    """`editions` のうち `reference: true` の版の項目。版がなければ空の辞書を返す。"""
+    return next((e for e in read_editions(path) if e.get("reference") == "true"), {})
+
+
+def read_editions(path: Path) -> list[dict[str, str]]:
+    """`editions` の版ごとの項目。版がなければ空の一覧を返す。
 
     版の直下の行に書かれた値だけを、書かれたとおりに返す。引用符も外さない。
     """
@@ -38,7 +43,7 @@ def read_reference_edition(path: Path) -> dict[str, str]:
         key, sep, value = line[4:].partition(":")
         if sep and editions:
             editions[-1][key.strip()] = value.strip()
-    return next((e for e in editions if e.get("reference") == "true"), {})
+    return editions
 
 
 def _frontmatter_lines(path: Path) -> list[str]:
@@ -52,7 +57,7 @@ def _frontmatter_lines(path: Path) -> list[str]:
     return []
 
 
-def _unquote(value: str) -> str:
+def unquote(value: str) -> str:
     if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
         return value[1:-1]
     return value

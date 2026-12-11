@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import zipfile
 from dataclasses import dataclass
+from pathlib import Path
 
 from extractor.epub_reader import count_epub_images, extract_with_ebooklib
 from extractor.errors import ExtractError
@@ -43,7 +44,7 @@ def textize(source: SourceFile) -> Textized:
 
 def _textize(source: SourceFile) -> Textized:
     try:
-        _check_size(source)
+        check_size(source.path, source.label)
         raw_text, reading_order_chars = extract_with_ebooklib(str(source.path))
         images_dropped = count_epub_images(str(source.path))
         source_sha256 = sha256_file(source)
@@ -72,17 +73,18 @@ def _textize(source: SourceFile) -> Textized:
     })
 
 
-def _check_size(source: SourceFile) -> None:
-    size = source.path.stat().st_size
+def check_size(path: Path, label: str) -> None:
+    """EPUB を読む前に、ファイルと展開後の大きさが上限に収まるかを確かめる。"""
+    size = path.stat().st_size
     if size > MAX_SOURCE_BYTES:
         raise ExtractError(
-            f"原典 {source.label} のサイズ {size} バイトが、上限の {MAX_SOURCE_BYTES} バイトを超えた"
+            f"原典 {label} のサイズ {size} バイトが、上限の {MAX_SOURCE_BYTES} バイトを超えた"
         )
-    with zipfile.ZipFile(source.path) as zf:
+    with zipfile.ZipFile(path) as zf:
         unpacked = sum(info.file_size for info in zf.infolist())
     if unpacked > MAX_UNPACKED_BYTES:
         raise ExtractError(
-            f"原典 {source.label} の展開後のサイズ {unpacked} バイトが、"
+            f"原典 {label} の展開後のサイズ {unpacked} バイトが、"
             f"上限の {MAX_UNPACKED_BYTES} バイトを超えた"
         )
 

@@ -22,20 +22,30 @@ REEXEC_MARK = "EXOCORTEX_REEXECUTED"
 INSTALL_STEPS = "  .venv/bin/python -m pip install -r requirements.txt"
 
 
+def error_code(command):
+    """エラーで止まるときの終了コード。catalog の 1 は、原典との照合で違いがあったことを表す。"""
+    return 2 if command == "catalog" else 1
+
+
 def ensure_repo_venv():
     """仮想環境の Python で動いていなければ、それで起動し直す。仮想環境がなければ止める。"""
     python = VENV / "bin" / "python"
+    command = sys.argv[1] if len(sys.argv) > 1 else None
     if not python.exists():
-        sys.exit(
+        print(
             f"exocortex: エラー: 仮想環境 {VENV} がない。\n"
             "リポジトリの直下で、次のコマンドで仮想環境を作り、依存を入れる。\n"
             "  python3 -m venv .venv\n"
-            f"{INSTALL_STEPS}"
+            f"{INSTALL_STEPS}",
+            file=sys.stderr,
         )
+        sys.exit(error_code(command))
     if Path(sys.prefix).resolve() == VENV.resolve():
         return
     if os.environ.get(REEXEC_MARK):
-        sys.exit(f"exocortex: エラー: {python} で起動し直したが、仮想環境の Python にならなかった")
+        print(f"exocortex: エラー: {python} で起動し直したが、仮想環境の Python にならなかった",
+              file=sys.stderr)
+        sys.exit(error_code(command))
     os.environ[REEXEC_MARK] = "1"
     os.execv(str(python), [str(python), str(Path(__file__).resolve()), *sys.argv[1:]])
 
@@ -74,6 +84,10 @@ def main(argv=None, *, repo_root=None, model=None):
 
     sub.add_parser("check", help="公開前の確認と参照整合の検証")
 
+    p_catalog = sub.add_parser("catalog", help="原典から目録を作る")
+    p_catalog.add_argument("--suggest-id", metavar="パス", required=True,
+                           help="EPUB から、出典 ID の案と corpus に置くコマンドを表示する")
+
     args = parser.parse_args(argv)
 
     unmet = unmet_requirements()
@@ -82,11 +96,12 @@ def main(argv=None, *, repo_root=None, model=None):
         for item in unmet:
             print(f"  {item}", file=sys.stderr)
         print(f"リポジトリの直下で、次のコマンドで入れる。\n{INSTALL_STEPS}", file=sys.stderr)
-        return 1
+        return error_code(args.command)
 
     # scripts/ の実装は依存を import するので、依存を確かめてから読み込む。
     if str(SCRIPTS) not in sys.path:
         sys.path.insert(0, str(SCRIPTS))
+    from catalog import run_suggest_id
     from check import run_check
     from extract import run_extract
     from show import run_show
@@ -98,6 +113,9 @@ def main(argv=None, *, repo_root=None, model=None):
         return run_show(args.target)
     if args.command == "check":
         return run_check(repo_root=Path(repo_root) if repo_root else REPO_ROOT)
+    if args.command == "catalog":
+        return run_suggest_id(args.suggest_id,
+                              repo_root=Path(repo_root) if repo_root else REPO_ROOT)
     return 2
 
 
