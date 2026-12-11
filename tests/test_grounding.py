@@ -189,6 +189,9 @@ def test_each_call_gets_only_the_output_shape_and_its_chapter(cli, repo, corpus,
     for marker in ("RESEARCH-CLAIM", "CITATIONS", "synthetic-book", "Synthetic Book", "Topic",
                    "modules", "zebra"):
         assert marker not in preamble + shape
+    # 1回の読みで拾えるように、5種の観点を本文より前に示す。
+    for viewpoint in ("フレームワーク", "原則", "事例", "反例", "用語"):
+        assert f"\n- {viewpoint}：" in preamble
     # 出力の形は呼び出しの引数で渡すので、プロンプトには写さない。
     assert set(model.calls[0].schema["properties"]) == {"claims"}
     for field in ("claim", "slug", "anchors", "low_confidence", "conflict"):
