@@ -368,19 +368,21 @@ def test_every_candidate_ends_up_in_exactly_one_place_with_a_unique_id(screen, w
 # --- 対立の印がある候補を落とさない例外 ---
 
 
+def instructions_by_stage(model):
+    return {stage_of(c.prompt): instruction_of(c.prompt) for c in model.calls
+            if judged_items(c.prompt) is not None}
+
+
 def test_both_judgements_state_the_exception_for_conflicting_candidates_only(screen):
     result, model = screen([[candidate("alpha")]])
 
     assert result.code == 0, result.err
-    instructions = {stage_of(c.prompt): instruction_of(c.prompt) for c in model.calls
-                    if judged_items(c.prompt) is not None}
+    instructions = instructions_by_stage(model)
     assert set(instructions) == {"actionability", "usefulness"}
     for instruction in instructions.values():
         for word in ("conflict が true", "代わりの手順", "抽象的", "根拠が本文",
                      "判断の粒度"):
             assert word in instruction
-        # 例外に周知を挙げると、印のない候補は周知で落としてよいと読める。
-        assert "周知" not in instruction
         # 批判や評価という言葉で守ると、定義の説明まで当たる。範囲は印だけで決める。
         assert "批判" not in instruction
 
@@ -389,10 +391,12 @@ def test_usefulness_does_not_drop_what_the_reader_already_knows(screen):
     result, model = screen([[candidate("alpha")]])
 
     assert result.code == 0, result.err
-    [instruction] = {instruction_of(c.prompt) for c in model.calls
-                     if judged_items(c.prompt) is not None and stage_of(c.prompt) == "usefulness"}
-    assert "知っているかどうかは問わない" in instruction
-    assert "当然そうする" not in instruction
+    instructions = instructions_by_stage(model)
+    for word in ("知っているかどうかは問わない", "事例を紹介するだけ", "定義や利点を説明するだけ"):
+        assert word in instructions["usefulness"]
+    assert "当然そうする" not in instructions["usefulness"]
+    # 例外などで周知を挙げると、挙げていない候補は周知で落としてよいと読める。
+    assert all("周知" not in instruction for instruction in instructions.values())
 
 
 def test_the_judge_is_told_which_candidates_conflict(screen):
