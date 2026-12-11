@@ -11,7 +11,7 @@ from pathlib import Path
 from extractor.chapters import split_chapters
 from extractor.drafts import NO_SECTIONS, UNCONFIRMED, Claim, render_citations, render_claims
 from extractor.errors import BadOutput, ExtractError
-from extractor.generate import (CANDIDATES_MODEL, ENFORCED_SCHEMA, OUTPUT_SCHEMA, ChapterOutput,
+from extractor.generate import (CANDIDATES_MODEL, OUTPUT_SCHEMA, ChapterOutput,
                                 build_prompt, parse_output)
 from extractor.grounding import SUPPORTED, VERDICTS, Grounder
 from extractor.identify import check_slugs, drop_duplicates
@@ -135,7 +135,7 @@ def _ask_chapter(replies, lines: list[str], chapter) -> ChapterOutput | None:
     try:
         return replies.ask(build_prompt("\n".join(lines[first - 1:last])),
                            model_id=CANDIDATES_MODEL, schema=OUTPUT_SCHEMA,
-                           enforced=ENFORCED_SCHEMA, parse=partial(parse_output, ref=chapter.ref))
+                           parse=partial(parse_output, ref=chapter.ref))
     except BadOutput as e:
         # 並列に呼ぶので、1回の書き込みにして、行が混ざらないようにする。
         sys.stderr.write(f"章 {chapter.ref} を読めなかった: {e}\n")

@@ -38,12 +38,8 @@ class Replies:
         self.reused = 0
 
     def ask(self, prompt: str, *, model_id: str, schema: dict,
-            parse: Callable[[str], Parsed], enforced: dict | None = None) -> Parsed:
-        """parse に通った応答を返す。控えがなければモデルを呼ぶ。
-
-        enforced は、呼び出しで守らせる形が schema より緩いときに渡す。依頼を見分ける
-        のは schema なので、enforced を変えても控えは使える。
-        """
+            parse: Callable[[str], Parsed]) -> Parsed:
+        """parse に通った応答を返す。控えがなければモデルを呼ぶ。"""
         request = json.dumps([model_id, schema, SYSTEM_PROMPT, prompt], sort_keys=True)
         path = self._directory / f"{hashlib.sha256(request.encode()).hexdigest()}.json"
         if path.is_file():
@@ -55,7 +51,7 @@ class Replies:
                 with self._lock:
                     self.reused += 1
                 return parsed
-        reply = self._model.ask(prompt, model_id=model_id, schema=enforced or schema)
+        reply = self._model.ask(prompt, model_id=model_id, schema=schema)
         parsed = parse(reply)
         write_private(path, reply)
         return parsed

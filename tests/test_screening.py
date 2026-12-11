@@ -195,6 +195,20 @@ def test_models_records_only_the_steps_that_ran(screen, workdir, claims, passes,
     assert workdir.claims_draft()[0]["models"] == models
 
 
+def test_the_judge_gets_the_output_shape_only_as_an_argument(screen):
+    result, model = screen([[candidate("alpha")]])
+
+    assert result.code == 0, result.err
+    judging = [c for c in model.calls if judged_items(c.prompt) is not None]
+    assert len(judging) == 2
+    for call in judging:
+        assert call.schema["required"] == ["judgments"]
+        # 項目の名前が引用符つきで現れるのは、末尾のデータだけである。
+        instruction = call.prompt.rpartition("\n\n")[0]
+        for field in ("judgments", "properties", "reason"):
+            assert f'"{field}"' not in instruction
+
+
 def test_the_judge_reads_only_the_lines_around_the_evidence(screen):
     body = [f"line {n}." for n in range(1, 21)]
 

@@ -50,9 +50,9 @@ def _expect_judged_data(prompt: str) -> dict:
 
 
 def _judged_data(prompt: str) -> dict | None:
-    """判定の呼び出しは、出力の形に "judgments" を持ち、最後の段落がデータの JSON である。"""
-    shape, _, data = prompt.rpartition("\n\n")
-    if '"judgments"' not in shape or not data.startswith('{"lines"'):
+    """判定の呼び出しは、最後の段落がデータの JSON である。"""
+    data = prompt.rpartition("\n\n")[2]
+    if not data.startswith('{"lines"'):
         return None
     return json.loads(data)
 

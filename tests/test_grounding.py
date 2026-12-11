@@ -183,13 +183,16 @@ def test_each_call_gets_only_the_output_shape_and_its_chapter(cli, repo, corpus,
     texts = ["\n".join(chapter_lines(workdir, ref)) for ref in ("1", "2")]
     assert len(model.calls) == 2
     assert all(call.prompt.endswith(text) for call, text in zip(model.calls, texts))
-    # 本文より前（出力の形）は章によらず同じで、本文のほかの情報を含まない。
-    [shape] = {call.prompt[: -len(text)] for call, text in zip(model.calls, texts)}
+    # 本文より前の文と出力の形は章によらず同じで、本文のほかの情報を含まない。
+    [preamble] = {call.prompt[: -len(text)] for call, text in zip(model.calls, texts)}
+    [shape] = {json.dumps(call.schema, ensure_ascii=False) for call in model.calls}
     for marker in ("RESEARCH-CLAIM", "CITATIONS", "synthetic-book", "Synthetic Book", "Topic",
                    "modules", "zebra"):
-        assert marker not in shape
+        assert marker not in preamble + shape
+    # 出力の形は呼び出しの引数で渡すので、プロンプトには写さない。
     for field in ("claim", "slug", "anchors", "low_confidence", "conflict", "digest"):
         assert f'"{field}"' in shape
+        assert f'"{field}"' not in preamble
     assert {call.model_id for call in model.calls} == {"claude-sonnet-5-5"}
 
 
@@ -287,8 +290,9 @@ def test_the_model_is_not_held_to_the_limits_that_the_code_applies(cli, repo, co
     [call] = model.calls
     anchors = call.schema["properties"]["claims"]["items"]["properties"]["anchors"]
     assert "maxItems" not in anchors and "maxLength" not in anchors["items"]
-    # モデルには、これまでどおり上限を伝える。
-    assert '"maxItems": 3' in call.prompt
+    # 縛らない上限は、項目の説明でモデルに伝える。
+    for limit in ("3つまで", "40文字以内", "8語以内"):
+        assert limit in anchors["description"]
 
 
 def test_only_the_first_three_phrases_are_used(ground, workdir):
