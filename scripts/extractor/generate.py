@@ -2,8 +2,8 @@
 
 渡すのは、出力の形とその章の本文だけである。目録、既存の主張ファイル、citations は
 渡さない。出力の形は呼び出しの引数で渡し、プロンプトには写さない。
-モデルが書くのは、主張の文、スラッグの案、照合に使う句、確信度と対立の印、
-章のダイジェストだけで、章と行範囲はコードが付ける。
+モデルが書くのは、主張の文、スラッグの案、照合に使う句、確信度と対立の印だけで、
+章と行範囲はコードが付ける。
 
 出力は、出力の形に合わなければエラーにする。エラーの文には、モデルが書いた値を
 含めない。原典の文が混じりうるからである。
@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from extractor.errors import BadOutput
 from extractor.normalize import normalize, splits_word
-from extractor.output_shape import boolean, fields, load_json, one_line, one_line_string, string
+from extractor.output_shape import boolean, fields, load_json, one_line, one_line_string
 
 # 章ごとの候補抽出に使うモデル（Sonnet 級）。
 CANDIDATES_MODEL = "claude-sonnet-5-5"
@@ -31,16 +31,13 @@ _WORD_BREAK = re.compile(r"[\s\u2013\u2014]+")
 # 項目ごとの長さの上限。原典の長い引用が出力に入り込まないようにする。
 MAX_CLAIM_CHARS = 400
 MAX_SLUG_CHARS = 60
-MAX_SUMMARY_CHARS = 600
-MAX_DIGEST_ITEMS = 10
-MAX_DIGEST_ITEM_CHARS = 80
 
 # 句の数と長さは、形では縛らずに説明で伝え、コードで収める。形で縛ると、超えた章の
 # 出力がコードに届かない。
 OUTPUT_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["claims", "digest"],
+    "required": ["claims"],
     "properties": {
         "claims": {
             "type": "array",
@@ -80,30 +77,6 @@ OUTPUT_SCHEMA = {
                 },
             },
         },
-        "digest": {
-            "type": "object",
-            "additionalProperties": False,
-            "required": ["summary", "concepts", "references"],
-            "properties": {
-                "summary": {
-                    "type": "string",
-                    "maxLength": MAX_SUMMARY_CHARS,
-                    "description": "章の要旨を自分の言葉で書く",
-                },
-                "concepts": {
-                    "type": "array",
-                    "maxItems": MAX_DIGEST_ITEMS,
-                    "items": {"type": "string", "maxLength": MAX_DIGEST_ITEM_CHARS},
-                    "description": "章の中心概念",
-                },
-                "references": {
-                    "type": "array",
-                    "maxItems": MAX_DIGEST_ITEMS,
-                    "items": {"type": "string", "maxLength": MAX_DIGEST_ITEM_CHARS},
-                    "description": "本文がほかの章に触れている箇所の、章の番号か名前",
-                },
-            },
-        },
     },
 }
 
@@ -119,32 +92,17 @@ class Candidate:
     conflict: bool
 
 
-@dataclass(frozen=True)
-class ChapterOutput:
-    claims: list[Candidate]
-    digest: dict
-
-
 def build_prompt(chapter_text: str) -> str:
     return _PREAMBLE + chapter_text
 
 
-def parse_output(reply: str, ref: str) -> ChapterOutput:
+def parse_output(reply: str, ref: str) -> list[Candidate]:
     """章 ref の呼び出しの出力を読む。出力の形に合わなければ BadOutput を投げる。"""
     where = f"章 {ref} の出力"
-    claims, digest = fields(load_json(reply, where), ("claims", "digest"), where)
+    [claims] = fields(load_json(reply, where), ("claims",), where)
     if not isinstance(claims, list):
         raise BadOutput(f"{where}の claims が一覧ではない")
-    summary, concepts, references = fields(
-        digest, ("summary", "concepts", "references"), f"{where}の digest")
-    return ChapterOutput(
-        [_candidate(c, f"{where}の claims の {i} 番目") for i, c in enumerate(claims, 1)],
-        {
-            "summary": string(summary, MAX_SUMMARY_CHARS, f"{where}の summary"),
-            "concepts": _digest_items(concepts, f"{where}の concepts"),
-            "references": _digest_items(references, f"{where}の references"),
-        },
-    )
+    return [_candidate(c, f"{where}の claims の {i} 番目") for i, c in enumerate(claims, 1)]
 
 
 def _candidate(value, where: str) -> Candidate:
@@ -230,9 +188,3 @@ def _within_limits(anchor: str) -> bool:
 def _is_wide(anchor: str) -> bool:
     """全角の文字を含むか。含む句は、語数ではなく文字数で数える。"""
     return any(unicodedata.east_asian_width(c) in "WF" for c in anchor)
-
-
-def _digest_items(value, where: str) -> list[str]:
-    if not isinstance(value, list) or len(value) > MAX_DIGEST_ITEMS:
-        raise BadOutput(f"{where}は、{MAX_DIGEST_ITEMS}件までの一覧にする")
-    return [string(v, MAX_DIGEST_ITEM_CHARS, where) for v in value]

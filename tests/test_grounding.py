@@ -190,23 +190,29 @@ def test_each_call_gets_only_the_output_shape_and_its_chapter(cli, repo, corpus,
                    "modules", "zebra"):
         assert marker not in preamble + shape
     # 出力の形は呼び出しの引数で渡すので、プロンプトには写さない。
-    for field in ("claim", "slug", "anchors", "low_confidence", "conflict", "digest"):
+    assert set(model.calls[0].schema["properties"]) == {"claims"}
+    for field in ("claim", "slug", "anchors", "low_confidence", "conflict"):
         assert f'"{field}"' in shape
         assert f'"{field}"' not in preamble
     assert {call.model_id for call in model.calls} == {"claude-sonnet-5-5"}
 
 
-def test_digests_are_kept_per_chapter(cli, repo, corpus, claude_on_path, workdir):
+def test_no_digest_file_is_left_in_the_workdir(cli, repo, corpus, claude_on_path, workdir):
     repo.add_catalog("synthetic-book")
     corpus.add_epub("synthetic-book")
-    model = FakeModel(reply=reply_json(summary="要旨の記録"))
+    run = lambda: cli("extract", "--mode", "grounded", "synthetic-book", model=FakeModel())
+    digests = workdir.path / "digests.json"
 
-    result = cli("extract", "--mode", "grounded", "synthetic-book", model=model)
+    first = run()
 
-    assert result.code == 0, result.err
-    assert workdir.digests() == [
-        {"chapter": "1", "summary": "要旨の記録", "concepts": [], "references": []},
-    ]
+    assert first.code == 0, first.err
+    assert not digests.exists()
+
+    digests.write_text("[]\n", encoding="utf-8")  # 前の版の実行が残したもの
+    second = run()
+
+    assert second.code == 0, second.err
+    assert not digests.exists()
 
 
 # --- 出力の検査（spec のテスト4のうち句の上限） ---
@@ -339,8 +345,6 @@ def _reply(**overrides) -> str:
     _reply(claims=[candidate("a", slug="SECRET" * 20)]),
     _reply(claims=[candidate("a", claim=" ")]),
     _reply(claims=[candidate("a", claim="\ud800")]),  # UTF-8 で書けない
-    _reply(digest={"summary": "SECRET" * 200, "concepts": [], "references": []}),
-    _reply(digest={"summary": "x", "concepts": ["y"] * 11, "references": []}),
 ])
 def test_output_not_matching_the_shape_stops_without_echoing_it(cli, repo, corpus, claude_on_path,
                                                                 workdir, reply):

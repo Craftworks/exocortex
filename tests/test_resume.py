@@ -86,7 +86,6 @@ def test_rerunning_after_a_stop_asks_only_what_is_left(run, workdir, stopped_at,
     assert done.code == 0, done.err
     assert second.asked == ALL_CALLS[ALL_CALLS.index(stopped_at):]
     assert claim_ids(workdir) == BOTH
-    assert [d["chapter"] for d in workdir.digests()] == ["1", "2"]
 
 
 @pytest.mark.parametrize("what, retried", [

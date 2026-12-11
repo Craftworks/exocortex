@@ -12,10 +12,9 @@ from typing import Callable, Union
 Reply = Union[str, Callable[[str, str], str]]
 
 
-def reply_json(*claims: dict, summary: str = "合成の章の要旨") -> str:
+def reply_json(*claims: dict) -> str:
     """出力の形に沿った返答。claims は candidate() で作る。"""
-    digest = {"summary": summary, "concepts": [], "references": []}
-    return json.dumps({"claims": list(claims), "digest": digest}, ensure_ascii=False)
+    return json.dumps({"claims": list(claims)}, ensure_ascii=False)
 
 
 def candidate(*anchors: str, slug: str = "a-slug", claim: str | None = None,

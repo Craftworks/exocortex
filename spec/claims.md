@@ -44,9 +44,9 @@ models:
 - `inputs`：抽出に渡した入力ファイルの一覧。入力が1つでも一覧の形で書く。パスの前に起点を書く。`corpus:` は corpus（環境変数 `EXOCORTEX_CORPUS`）から、`tmp:` は一時的な場所（環境変数 `EXOCORTEX_TMP`）から、`repo:` はリポジトリのルートからの相対パスである
 - `framework_commit`：主張を作ったときの、Exocortex のリポジトリのコミット。抽出器のコードやプロンプトを直したときに、どの主張ファイルを作り直すかを、この値で決める
 - `models`：工程ごとに、使ったモデルの ID。使わなかった工程のキーは書かない。工程の分け方は spec/extractor-grounded.md の「トークン節約の仕組み」に合わせる
-  - `candidates`：章ごとの候補抽出。章のダイジェストも同じ読みで出す
+  - `candidates`：章ごとの候補抽出
   - `second_pass`：候補が少ない節で、拾い漏れを探す2周目
-  - `overview`：目次とダイジェストに対する全体分析
+  - `overview`：目次と章のダイジェストに対する全体分析。全体分析はまだ実装していない
   - `conflicts`：他書との対立の検出
   - `actionability`：実行可能性の判定
   - `usefulness`：タスクへの有用性の判定

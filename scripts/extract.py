@@ -11,7 +11,7 @@ from pathlib import Path
 from extractor.chapters import split_chapters
 from extractor.drafts import NO_SECTIONS, UNCONFIRMED, Claim, render_citations, render_claims
 from extractor.errors import BadOutput, ExtractError
-from extractor.generate import (CANDIDATES_MODEL, OUTPUT_SCHEMA, ChapterOutput,
+from extractor.generate import (CANDIDATES_MODEL, OUTPUT_SCHEMA, Candidate,
                                 build_prompt, parse_output)
 from extractor.grounding import SUPPORTED, VERDICTS, Grounder
 from extractor.identify import check_slugs, drop_duplicates
@@ -24,7 +24,8 @@ from extractor.toc import read_toc
 from extractor.workdir import CITATIONS_FILE, CLAIMS_FILE, prepare_workdir, write_private
 
 CANDIDATES_FILE = "candidates.json"
-DIGESTS_FILE = "digests.json"
+# 前の版が章のダイジェストを書いたファイル。作業場所に残っていれば消す。
+OBSOLETE_DIGESTS_FILE = "digests.json"
 
 
 def run_extract(mode, source_id, *, repo_root: Path, parallel: int, model=None):
@@ -41,7 +42,7 @@ def run_extract(mode, source_id, *, repo_root: Path, parallel: int, model=None):
         workdir, textized, split = _textize_into_workdir(plan, repo_root)
         lines = textized.reading_order()
         replies = Replies(model, workdir, parallel=parallel)
-        candidates, unreadable = _generate_candidates(replies, workdir, lines, split.chapters)
+        candidates, unreadable = _generate_candidates(replies, lines, split.chapters)
         passed, models = _sift(replies, candidates, split.chapters, lines)
         if replies.reused:
             print(f"前の実行の応答を使い、呼び直さなかった呼び出し: {replies.reused} 件")
@@ -68,7 +69,7 @@ def _textize_into_workdir(plan, repo_root: Path):
     toc = read_toc(plan.entry.path)
     workdir = prepare_workdir(plan.entry.source_id, repo_root)
     # 途中で止まったときに、前の実行の結果が今回のもののように残らないようにする。
-    for name in (CANDIDATES_FILE, DIGESTS_FILE, CLAIMS_FILE, CITATIONS_FILE):
+    for name in (CANDIDATES_FILE, OBSOLETE_DIGESTS_FILE, CLAIMS_FILE, CITATIONS_FILE):
         (workdir / name).unlink(missing_ok=True)
     textized = textize(plan.source)
     lines = textized.reading_order()
@@ -88,14 +89,13 @@ def _textize_into_workdir(plan, repo_root: Path):
     return workdir, textized, split
 
 
-def _generate_candidates(replies, workdir: Path, lines: list[str], chapters):
-    """章ごとに候補を作り、接地検証の結果を付ける。ダイジェストは作業場所に書く。
+def _generate_candidates(replies, lines: list[str], chapters):
+    """章ごとに候補を作り、接地検証の結果を付ける。
 
     (候補, 出力が形に合わず読めなかった章) を返す。
     """
     grounder = Grounder(chapters, lines)
     candidates: list[dict] = []
-    digests = []
     unreadable = []
     outputs = replies.gather(
         [partial(_ask_chapter, replies, lines, chapter) for chapter in chapters])
@@ -103,8 +103,7 @@ def _generate_candidates(replies, workdir: Path, lines: list[str], chapters):
         if output is None:
             unreadable.append(chapter.ref)
             continue
-        digests.append({"chapter": chapter.ref} | output.digest)
-        for candidate in output.claims:
+        for candidate in output:
             record = {"chapter": chapter.ref} | asdict(candidate)
             candidates.append(record)
             if not candidate.anchors:
@@ -117,7 +116,6 @@ def _generate_candidates(replies, workdir: Path, lines: list[str], chapters):
                 record["reason"] = result.reason
     if len(unreadable) == len(chapters):
         raise ExtractError("どの章も、モデルの出力が出力の形に合わなかった")
-    _write_json(workdir / DIGESTS_FILE, digests)
     counts = Counter(c.get("verdict") for c in candidates)
     summary = "、".join(f"{v} {counts[v]}" for v in VERDICTS)
     if counts[None]:
@@ -126,7 +124,7 @@ def _generate_candidates(replies, workdir: Path, lines: list[str], chapters):
     return candidates, unreadable
 
 
-def _ask_chapter(replies, lines: list[str], chapter) -> ChapterOutput | None:
+def _ask_chapter(replies, lines: list[str], chapter) -> list[Candidate] | None:
     """章の候補抽出を呼ぶ。出力が形に合わなければ、その場で知らせて None を返す。
 
     ほかの章は続ける。後の呼び出しで抽出が止まっても、知らせは残る。

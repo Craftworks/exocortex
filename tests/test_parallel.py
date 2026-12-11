@@ -111,7 +111,7 @@ def test_the_outputs_do_not_depend_on_the_limit(run, workdir):
                    "--parallel", parallel)
         assert done.code == 1
         files = {name: (workdir.path / name).read_text(encoding="utf-8")
-                 for name in ("claims.md", "citations.md", "candidates.json", "digests.json")}
+                 for name in ("claims.md", "citations.md", "candidates.json")}
         for kept in (workdir.path / "replies").iterdir():
             kept.unlink()  # 次の実行も、すべて呼び直させる
         # 章を読めなかった知らせは、届いた順に出る。
