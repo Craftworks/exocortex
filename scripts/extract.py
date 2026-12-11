@@ -100,8 +100,7 @@ def _generate_candidates(replies, workdir: Path, lines: list[str], chapters):
     outputs = replies.gather(
         [partial(_ask_chapter, replies, lines, chapter) for chapter in chapters])
     for chapter, output in zip(chapters, outputs):
-        if isinstance(output, BadOutput):
-            print(f"章 {chapter.ref} を読めなかった: {output}", file=sys.stderr)
+        if output is None:
             unreadable.append(chapter.ref)
             continue
         digests.append({"chapter": chapter.ref} | output.digest)
@@ -127,15 +126,20 @@ def _generate_candidates(replies, workdir: Path, lines: list[str], chapters):
     return candidates, unreadable
 
 
-def _ask_chapter(replies, lines: list[str], chapter) -> ChapterOutput | BadOutput:
-    """章の候補抽出を呼ぶ。出力が形に合わなくても、ほかの章は続けるので、返り値にする。"""
+def _ask_chapter(replies, lines: list[str], chapter) -> ChapterOutput | None:
+    """章の候補抽出を呼ぶ。出力が形に合わなければ、その場で知らせて None を返す。
+
+    ほかの章は続ける。後の呼び出しで抽出が止まっても、知らせは残る。
+    """
     first, last = chapter.lines
     try:
         return replies.ask(build_prompt("\n".join(lines[first - 1:last])),
                            model_id=CANDIDATES_MODEL, schema=OUTPUT_SCHEMA,
                            enforced=ENFORCED_SCHEMA, parse=partial(parse_output, ref=chapter.ref))
     except BadOutput as e:
-        return e
+        # 並列に呼ぶので、1回の書き込みにして、行が混ざらないようにする。
+        sys.stderr.write(f"章 {chapter.ref} を読めなかった: {e}\n")
+        return None
 
 
 def _sift(replies, candidates: list[dict], chapters, lines: list[str]):

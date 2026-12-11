@@ -114,7 +114,8 @@ def test_the_outputs_do_not_depend_on_the_limit(run, workdir):
                  for name in ("claims.md", "citations.md", "candidates.json", "digests.json")}
         for kept in (workdir.path / "replies").iterdir():
             kept.unlink()  # 次の実行も、すべて呼び直させる
-        return files, done.out, done.err
+        # 章を読めなかった知らせは、届いた順に出る。
+        return files, done.out, sorted(done.err.splitlines())
 
     serial = outputs("1")
     parallel = outputs("4")
@@ -164,3 +165,18 @@ def test_after_a_failure_nothing_new_starts_and_finished_calls_are_kept(run, sta
 
     assert done.code == 0, done.err
     assert sorted(c for s, c in second.asked if s == stage) == [1, 5, 6, 7, 8]
+
+
+def test_an_unreadable_chapter_is_reported_even_if_a_later_call_stops_the_extraction(run):
+    class Both(ChapterModel):
+        def ask(self, prompt, *, model_id, schema):
+            reply = super().ask(prompt, model_id=model_id, schema=schema)
+            _, chapter = what_is_asked(prompt)
+            if chapter == 3:
+                raise ExtractError("使用枠の上限")
+            return "not json" if chapter == 2 else reply
+
+    stopped = run(Both(), "--parallel", "1")
+
+    assert stopped.code != 0
+    assert "章 2 を読めなかった" in stopped.err

@@ -78,8 +78,8 @@ class Replies:
                 raise
 
         with ThreadPoolExecutor(max_workers=self._parallel) as pool:
-            futures = [pool.submit(unless_stopped, call) for call in calls]
             try:
+                futures = [pool.submit(unless_stopped, call) for call in calls]
                 wait(futures)
             except BaseException:  # 中断（Ctrl-C）は、待っているこのスレッドに届く
                 stopped.set()

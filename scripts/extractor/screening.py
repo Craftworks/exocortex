@@ -94,7 +94,7 @@ def screen(replies, candidates: list[dict], chapters: list[Chapter], lines: list
                 prompt = _build_prompt(stage, [(c["claim"], evidence_lines(c)) for c in batch], lines)
                 batches.append(batch)
                 calls.append(partial(_judge, replies, prompt, model_id=model_id,
-                                     count=len(batch), where=f"章 {ref} の判定（{stage}）"))
+                                     count=len(batch), label=f"章 {ref} の判定（{stage}）"))
         judged: dict[int, tuple[bool, str]] = {}
         for batch, judgments in zip(batches, replies.gather(calls)):
             judged.update(zip(map(id, batch), judgments))
@@ -111,12 +111,12 @@ def screen(replies, candidates: list[dict], chapters: list[Chapter], lines: list
 
 
 def _judge(replies, prompt: str, *, model_id: str, count: int,
-           where: str) -> list[tuple[bool, str]]:
+           label: str) -> list[tuple[bool, str]]:
     try:
         return replies.ask(prompt, model_id=model_id, schema=_OUTPUT_SCHEMA,
                            parse=partial(_parse, count=count, where="出力"))
     except BadOutput as e:
-        raise BadOutput(f"{where}: {e}") from None
+        raise BadOutput(f"{label}: {e}") from None
 
 
 def _route(stage: str, stage_model: str, candidates: list[dict]):
