@@ -80,7 +80,8 @@ def test_each_call_is_a_new_isolated_session_with_a_structured_output(claude, ru
 
 def test_api_billing_settings_are_not_handed_over(claude, run, monkeypatch):
     names = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
-             "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"]
+             "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
+             "CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_GATEWAY"]
     for name in names:
         monkeypatch.setenv(name, "SECRET")
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "subscription")
@@ -98,6 +99,7 @@ def test_api_billing_settings_are_not_handed_over(claude, run, monkeypatch):
     (result(is_error=True, result="使用枠の上限に達した", api_error_status=429), "使用枠の上限"),
     ({"stderr": "error: unknown option\n", "exit": 1}, "unknown option"),
     ({"stdout": "not json", "exit": 0}, "終了コード 0"),
+    (result({"claims": []}) | {"exit": 3}, "終了コード 3"),
 ])
 def test_a_failed_call_stops_the_extraction(claude, run, workdir, reply, shown):
     claude.replies(reply)
@@ -133,7 +135,8 @@ def test_a_chapter_with_a_malformed_output_is_recorded_as_unread(claude, run, wo
 
     done = run()
 
-    assert done.code == 0, done.err
+    # ほかの章の案は書いたうえで、エラーとして終わる。
+    assert done.code != 0
     provenance, claims = workdir.claims_draft()
     assert provenance["unread_chapters"] == ["1"]
     assert [claim_id for claim_id, _, _ in claims] == ["synthetic-book#a-slug"]

@@ -40,6 +40,10 @@ def run_extract(mode, source_id, *, repo_root: Path, model=None):
         provenance = _provenance(plan, repo_root, commit, textized, unread, models)
         _write_drafts(workdir, provenance, split.chapters, passed)
         _write_dropped(workdir, candidates)
+        if unreadable:
+            # 案は書いたが、そろっていない。出力の不正を、成功として終わらせない。
+            raise ExtractError(
+                f"モデルの出力が出力の形に合わず、読めなかった章がある: {'、'.join(unreadable)}")
     except ExtractError as e:
         print(f"exocortex extract: エラー: {e}", file=sys.stderr)
         return 1

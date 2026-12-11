@@ -220,7 +220,7 @@ def test_digests_are_kept_per_chapter(cli, repo, corpus, claude_on_path, workdir
 def test_anchors_over_the_limits_leave_the_chapter_unread(ground, workdir, anchors):
     result = ground([[candidate("Deep modules")], [candidate(*anchors)]])
 
-    assert result.code == 0, result.err
+    assert result.code != 0
     assert "anchors" in result.err and "章 2" in result.err
     assert not any(len(a.strip()) > 1 and a in result.err for a in anchors)
     assert workdir.claims_draft()[0]["unread_chapters"] == ["2"]
