@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 
 import pytest
 from hypothesis import HealthCheck, assume, given, settings
@@ -207,25 +208,78 @@ def test_digests_are_kept_per_chapter(cli, repo, corpus, claude_on_path, workdir
 # --- 出力の検査（spec のテスト4のうち句の上限） ---
 
 
-@pytest.mark.parametrize("anchors", [
-    [],
-    ["a", "b", "c", "d"],
-    ["あ" * 41],
-    ["one two three four five six seven eight nine"],
-    ["x" * 41],  # 英語でも、空白のない長い文字列は句ではない
-    ["one\u2014two three\u2013four five six seven eight nine"],  # ダッシュは語を区切る
-    [""],
-    ["  "],
-])
-def test_anchors_over_the_limits_leave_the_chapter_unread(ground, workdir, anchors):
+@pytest.mark.parametrize("anchors", [[], [""], ["  "]])
+def test_a_candidate_without_any_phrase_leaves_the_chapter_unread(ground, workdir, anchors):
     result = ground([[candidate("Deep modules")], [candidate(*anchors)]])
 
     assert result.code != 0
     assert "anchors" in result.err and "章 2" in result.err
-    assert not any(len(a.strip()) > 1 and a in result.err for a in anchors)
     assert workdir.claims_draft()[0]["unread_chapters"] == ["2"]
-    # 上限を超えた句は、どの記録にも入らない。
     assert [c["chapter"] for c in workdir.candidates()] == ["1"]
+
+
+NINE_WORDS = "one two three four five six seven eight nine"
+
+
+@pytest.mark.parametrize("anchor, kept", [
+    (NINE_WORDS, "one two three four five six seven eight"),
+    # 全角の文字を含む句は、40文字まで
+    ("あ" * 41, "あ" * 40),
+    # 英数字の語は、途中で切らない
+    ("あ" * 36 + "module", "あ" * 36),
+    # 切ると本文と照合できなくなる所では切らない（行末ハイフンは次の語と結合する）
+    ("one two three four five six seven pre- and",
+     "one two three four five six seven"),
+    ("あ" * 36 + "pre- and", "あ" * 36),
+    # ダッシュは語を区切る。区切りの字は、本文のとおりに残す
+    ("one\u2014two three\u2013four five six seven eight nine",
+     "one\u2014two three\u2013four five six seven eight"),
+])
+def test_a_phrase_over_the_limits_is_cut_to_its_head(ground, workdir, anchor, kept):
+    result = ground([[candidate(anchor)]], bodies=[[f"{anchor}."]])
+
+    assert result.code == 0, result.err
+    [record] = workdir.candidates()
+    assert record["anchors"] == [kept]
+    assert record["verdict"] == "supported"
+
+
+@pytest.mark.parametrize("unusable", [
+    "x" * 41,  # 空白のない長い文字列は、切る所がない
+    "see " + "x" * 41,  # 長い語を含む句は、手前で切らずに外す
+    "x" * 41 + "あ",  # 全角の文字があっても同じ
+])
+def test_a_phrase_that_cannot_be_cut_is_left_out(ground, workdir, unusable):
+    result = ground([[candidate("Deep modules", unusable)], []])
+
+    assert result.code == 0, result.err
+    [record] = workdir.candidates()
+    assert record["anchors"] == ["Deep modules"]
+    assert record["verdict"] == "supported"
+
+
+def test_a_candidate_with_no_usable_phrase_is_dropped_with_a_reason(ground, workdir):
+    result = ground([[candidate("x" * 41, slug="long"), candidate("Deep modules")], []])
+
+    assert result.code == 0, result.err
+    records = {r["slug"]: r for r in workdir.candidates()}
+    assert records["a-slug"]["verdict"] == "supported"
+    dropped = records["long"]
+    assert dropped["dropped"] == "anchors"
+    assert dropped["reason"]
+    assert dropped["anchors"] == []
+    # 照合していないので、照合の結果は書かない。
+    assert "verdict" not in dropped and "lines" not in dropped
+    assert "x" * 41 not in workdir.candidates_file.read_text(encoding="utf-8")
+
+
+def test_only_the_first_three_phrases_are_used(ground, workdir):
+    result = ground([[candidate("Deep modules", "interface", "42 details", "no such phrase")], []])
+
+    assert result.code == 0, result.err
+    [record] = workdir.candidates()
+    assert record["anchors"] == ["Deep modules", "interface", "42 details"]
+    assert record["verdict"] == "supported"
 
 
 @pytest.mark.parametrize("anchors", [
@@ -397,3 +451,32 @@ def test_a_phrase_planted_in_a_chapter_is_always_supported_there(ground, workdir
 
     assert result.code == 0, result.err
     assert workdir.candidates()[0]["verdict"] == "supported"
+
+
+# 上限を超える句を作る語。切る所の判断が難しくなるものを混ぜる。
+LONG_WORD = st.sampled_from(
+    ["alpha", "it’s", "pre-", "and", "-", "a\u2014b", "設計", "の", "原則", "ＡＰＩ", "x" * 41, "y" * 20])
+
+
+@PROPERTY
+@given(words=st.lists(LONG_WORD, min_size=1, max_size=30),
+       gaps=st.lists(st.sampled_from([" ", ""]), min_size=29, max_size=29))
+def test_any_phrase_from_the_text_is_supported_after_cutting(ground, workdir, words, gaps):
+    phrase = words[0] + "".join(gap + word for gap, word in zip(gaps, words[1:]))
+
+    result = ground([[candidate(phrase)]], bodies=[[phrase]])
+
+    assert result.code == 0, result.err
+    [record] = workdir.candidates()
+    if record["anchors"]:
+        [anchor] = record["anchors"]
+        assert phrase.startswith(anchor)
+        assert record["verdict"] == "supported", record
+        # 記録の上限（日本語などは文字数、英語は語数）に収まっている。
+        if any(unicodedata.east_asian_width(c) in "WF" for c in anchor):
+            assert len(anchor) <= 40
+        else:
+            parts = re.split(r"[\s\u2013\u2014]+", anchor)
+            assert len(parts) <= 8 and max(map(len, parts)) <= 40
+    else:
+        assert record["dropped"] == "anchors"

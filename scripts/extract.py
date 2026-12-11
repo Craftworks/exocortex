@@ -106,17 +106,21 @@ def _generate_candidates(replies, workdir: Path, lines: list[str], chapters):
             continue
         digests.append({"chapter": chapter.ref} | output.digest)
         for candidate in output.claims:
+            record = {"chapter": chapter.ref} | asdict(candidate)
+            candidates.append(record)
+            if not candidate.anchors:
+                _drop(record, "anchors", "照合に使える句がない。どの句も、上限に収まる所で切れない")
+                continue
             result = grounder.verify(chapter.ref, candidate.anchors)
-            record = {"chapter": chapter.ref} | asdict(candidate) | {"verdict": result.verdict}
+            record["verdict"] = result.verdict
             if result.lines:
                 record["lines"] = list(result.lines)
             if result.reason:
                 record["reason"] = result.reason
-            candidates.append(record)
     if len(unreadable) == len(chapters):
         raise ExtractError("どの章も、モデルの出力が出力の形に合わなかった")
     _write_json(workdir / DIGESTS_FILE, digests)
-    counts = Counter(c["verdict"] for c in candidates)
+    counts = Counter(c.get("verdict") for c in candidates)
     summary = "、".join(f"{v} {counts[v]}" for v in VERDICTS)
     print(f"主張候補: {len(candidates)} 件（{summary}）")
     return candidates, unreadable
@@ -125,11 +129,15 @@ def _generate_candidates(replies, workdir: Path, lines: list[str], chapters):
 def _sift(replies, candidates: list[dict], chapters, lines: list[str]):
     """照合、重複の除去、スラッグの確認、ふるい分けの順に落とす。
 
+    照合に使える句がない候補は、照合の前に落としてある。
+
     落とした候補には、dropped（落ちた工程）と reason（理由）を書き足す。
     (通った候補, 判定に使ったモデル) を返す。
     """
     remaining = []
     for candidate in candidates:
+        if "dropped" in candidate:
+            continue
         if candidate["verdict"] == SUPPORTED:
             remaining.append(candidate)
         else:

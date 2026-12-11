@@ -15,6 +15,7 @@ import unicodedata
 from dataclasses import dataclass
 
 from extractor.errors import BadOutput
+from extractor.normalize import normalize, splits_word
 from extractor.output_shape import boolean, fields, load_json, one_line, one_line_string, string
 
 # 章ごとの候補抽出に使うモデル（Sonnet 級）。
@@ -158,33 +159,81 @@ def _candidate(value, where: str) -> Candidate:
     return Candidate(
         one_line_string(claim, MAX_CLAIM_CHARS, f"{where}の claim"),
         one_line_string(slug, MAX_SLUG_CHARS, f"{where}の slug"),
-        parse_anchors(anchors, f"{where}の anchors"),
+        _model_anchors(anchors, f"{where}の anchors"),
         boolean(low_confidence, f"{where}の low_confidence"),
         boolean(conflict, f"{where}の conflict"),
     )
 
 
 def parse_anchors(value, where: str) -> list[str]:
-    """照合に使う句の一覧を読む。数か長さの上限を超えたら BadOutput を投げる。"""
+    """記録の照合に使う句の一覧を読む。数か長さの上限を超えたら BadOutput を投げる。"""
     if not isinstance(value, list) or not 1 <= len(value) <= MAX_ANCHORS:
         raise BadOutput(f"{where}は、1つ以上{MAX_ANCHORS}つまでの一覧にする")
-    return [_anchor(a, f"{where}の {i} 番目") for i, a in enumerate(value, 1)]
+    anchors = []
+    for i, item in enumerate(value, 1):
+        anchor = one_line(item, f"{where}の {i} 番目")
+        if not _within_limits(anchor):
+            raise BadOutput(
+                f"{where}の {i} 番目が長すぎる。"
+                f"{MAX_ANCHOR_CHARS}文字以内（英語は{MAX_ANCHOR_WORDS}語以内）にする"
+            )
+        anchors.append(anchor)
+    return anchors
 
 
-def _anchor(value, where: str) -> str:
-    # まとめても、照合の結果は変わらない。
-    anchor = one_line(value, where)
-    if any(unicodedata.east_asian_width(c) in "WF" for c in anchor):
-        too_long = len(anchor) > MAX_ANCHOR_CHARS
+def _model_anchors(value, where: str) -> list[str]:
+    """モデルが書いた句の一覧を、上限に収めて返す。
+
+    上限を超えただけで、章の出力を捨てない。使うのは先頭の MAX_ANCHORS 個で、長い句は
+    先頭の部分にし、切れない句は外す。1つも残らなければ、空の一覧を返す。
+    """
+    if not isinstance(value, list) or not value:
+        raise BadOutput(f"{where}は、1つ以上の一覧にする")
+    heads = [_truncate(one_line(a, f"{where}の {i} 番目"))
+             for i, a in enumerate(value[:MAX_ANCHORS], 1)]
+    return [head for head in heads if head]
+
+
+def _truncate(anchor: str) -> str | None:
+    """上限を超える句を、上限に収まる最も長い先頭の部分にする。切れなければ None。
+
+    語の途中では切らない。照合の正規化で行末ハイフンが次の語と結合する所でも切らない。
+    本文にある句なら、切った句も照合で見つかるようにするためである。
+    """
+    if _within_limits(anchor):
+        return anchor
+    if _is_wide(anchor):
+        ends = [end for end in range(MAX_ANCHOR_CHARS, 0, -1)
+                if not splits_word(anchor[end - 1], anchor[end:end + 1])]
+    elif any(len(w) > MAX_ANCHOR_CHARS for w in _WORD_BREAK.split(anchor)[:MAX_ANCHOR_WORDS]):
+        return None  # 長い語の手前では切らない
     else:
-        # 英語は語数で数える。空白のない長い文字列は、1語とは数えられない。
-        words = _WORD_BREAK.split(anchor)
-        too_long = len(words) > MAX_ANCHOR_WORDS or any(len(w) > MAX_ANCHOR_CHARS for w in words)
-    if too_long:
-        raise BadOutput(
-            f"{where}が長すぎる。{MAX_ANCHOR_CHARS}文字以内（英語は{MAX_ANCHOR_WORDS}語以内）にする"
-        )
-    return anchor
+        breaks = [m.start() for m in _WORD_BREAK.finditer(anchor)]
+        ends = breaks[:MAX_ANCHOR_WORDS][::-1]
+    whole = normalize(anchor)
+    for end in ends:
+        head = anchor[:end].rstrip()
+        if head and _within_limits(head) and _heads(normalize(head), whole):
+            return head
+    return None
+
+
+def _heads(head: str, whole: str) -> bool:
+    """正規化した head が、正規化した whole の先頭に、語の切れ目まで現れるか。"""
+    return whole.startswith(head) and not splits_word(head[-1], whole[len(head):len(head) + 1])
+
+
+def _within_limits(anchor: str) -> bool:
+    if _is_wide(anchor):
+        return len(anchor) <= MAX_ANCHOR_CHARS
+    # 英語は語数で数える。空白のない長い文字列は、1語とは数えられない。
+    words = _WORD_BREAK.split(anchor)
+    return len(words) <= MAX_ANCHOR_WORDS and all(len(w) <= MAX_ANCHOR_CHARS for w in words)
+
+
+def _is_wide(anchor: str) -> bool:
+    """全角の文字を含むか。含む句は、語数ではなく文字数で数える。"""
+    return any(unicodedata.east_asian_width(c) in "WF" for c in anchor)
 
 
 def _digest_items(value, where: str) -> list[str]:
