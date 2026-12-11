@@ -363,3 +363,35 @@ def test_every_candidate_ends_up_in_exactly_one_place_with_a_unique_id(screen, w
     assert placed == Counter(
         key(" ".join(c["slug"].split()), c["claim"], c["anchors"]) for c in generated)
     assert all(r["dropped"] and r["reason"] for r in workdir.candidates())
+
+
+# --- 対立の印がある候補を落とさない例外 ---
+
+
+def test_both_judgements_state_the_exception_for_conflicting_candidates_only(screen):
+    result, model = screen([[candidate("alpha")]])
+
+    assert result.code == 0, result.err
+    instructions = {stage_of(c.prompt): instruction_of(c.prompt) for c in model.calls
+                    if judged_items(c.prompt) is not None}
+    assert set(instructions) == {"actionability", "usefulness"}
+    for instruction in instructions.values():
+        for word in ("conflict が true", "周知", "代わりの手順", "抽象的", "根拠が本文",
+                     "判断の粒度"):
+            assert word in instruction
+        # 批判や評価という言葉で守ると、定義の説明まで当たる。範囲は印だけで決める。
+        assert "批判" not in instruction
+
+
+def test_the_judge_is_told_which_candidates_conflict(screen):
+    result, model = screen([[
+        candidate("alpha", slug="plain", claim="対立しない主張。"),
+        candidate("beta", slug="against", claim="対立する主張。", conflict=True),
+        candidate("gamma", slug="unsure", claim="確信の低い主張。", low_confidence=True),
+    ]])
+
+    assert result.code == 0, result.err
+    handed = [item for c in model.calls for item in judged_items(c.prompt) or []]
+    # 実行可能性と有用性の2回とも、対立の印がある候補にだけ付く。
+    assert sorted((i["claim"], i.get("conflict", False)) for i in handed) == sorted(
+        [("対立しない主張。", False), ("対立する主張。", True), ("確信の低い主張。", False)] * 2)
