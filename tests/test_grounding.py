@@ -299,6 +299,8 @@ WORD = st.one_of(
     st.text(st.sampled_from("abAB12- ’'あ漢"), min_size=1, max_size=5),
 )
 LINE = st.lists(WORD, min_size=1, max_size=5).map(" ".join)
+# 章の本文。空白だけの章は、抽出器が本文のない章として読まないので、作らない。
+BODY = st.lists(LINE, min_size=1, max_size=6).filter(lambda body: any(map(str.strip, body)))
 
 
 @settings(max_examples=500, deadline=None)
@@ -338,8 +340,7 @@ PROPERTY = settings(
 
 
 @PROPERTY
-@given(bodies=st.lists(st.lists(LINE, min_size=1, max_size=6), min_size=2, max_size=3),
-       data=st.data())
+@given(bodies=st.lists(BODY, min_size=2, max_size=3), data=st.data())
 def test_supported_range_is_inside_the_chapter_and_holds_every_anchor(ground, workdir, bodies,
                                                                       data):
     # 句は、本文のどこかの切れ端か、でたらめな語にする。
