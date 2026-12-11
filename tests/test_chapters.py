@@ -161,6 +161,64 @@ def test_section_named_like_back_matter_does_not_cut_the_chapter(repo, corpus, e
     assert "back matter" not in text
 
 
+def test_unnumbered_items_listed_in_the_catalog_are_read_as_chapters(repo, corpus, extract,
+                                                                     workdir):
+    repo.add_catalog("synthetic-book", extra_chapters='["Conclusion", "Appendix A: Tables"]', toc=[
+        "- Preface", "- 1 Getting Started", "- Conclusion", "- Appendix A: Tables",
+        "- Appendix B: Answers", "- Index",
+    ])
+    corpus.add_epub("synthetic-book", [
+        Section("Preface", prose("preface")),
+        # 章の中の節 Conclusion は、読むと指定した項目の Conclusion の始まりではない。
+        chapter(1, "Getting Started", ["Conclusion", *prose("one"), *prose("more")]),
+        Section("Conclusion", prose("closing")),
+        Section("Appendix A: Tables", prose("tables")),
+        Section("Appendix B: Answers", prose("answers")),
+        Section("Index", prose("index")),
+    ])
+
+    result = extract()
+
+    assert result.code == 0, result.err
+    texts = chapter_texts(workdir)
+    assert list(texts) == ["1", "Conclusion", "Appendix A: Tables"]
+    assert "more sentence 2" in texts["1"]
+    assert texts["Conclusion"].split("\n") == ["Conclusion", *prose("closing")]
+    assert texts["Appendix A: Tables"].split("\n") == ["Appendix A: Tables", *prose("tables")]
+
+
+def test_listed_item_not_found_in_the_body_is_unread(repo, corpus, extract, workdir):
+    repo.add_catalog("synthetic-book", extra_chapters='["Epilogue"]',
+                     toc=["- 1 Getting Started", "- Epilogue"])
+    corpus.add_epub("synthetic-book", [chapter(1, "Getting Started", prose("one"))])
+
+    result = extract()
+
+    assert result.code == 0, result.err
+    assert workdir.metadata()["unread_chapters"] == ["Epilogue"]
+
+
+@pytest.mark.parametrize("value", [
+    '["Epilog"]',  # 目次にない
+    '["A Section"]',  # 章の下の節
+    '["Part I"]',  # 章を束ねる部
+    '["1 Getting Started"]',  # 番号のある章
+    "Epilogue",  # 一覧ではない
+    "",  # 値が次の行に続く書き方は読まない
+])
+def test_wrong_extra_chapters_stop_with_error(repo, corpus, extract, workdir, value):
+    repo.add_catalog("synthetic-book", extra_chapters=value, toc=[
+        "- Part I", "  - 1 Getting Started", "    - A Section", "- Epilogue",
+    ])
+    corpus.add_epub("synthetic-book")
+
+    result = extract()
+
+    assert result.code != 0
+    assert "extra_chapters" in result.err
+    assert not workdir.text_file.exists()
+
+
 def test_heading_missing_from_the_toc_is_not_a_chapter(repo, corpus, extract, workdir):
     repo.add_catalog("synthetic-book", toc=["- 1 Getting Started", "- 2 Going Further"])
     corpus.add_epub("synthetic-book", [

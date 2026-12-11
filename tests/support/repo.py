@@ -18,7 +18,7 @@ class KnowledgeRepo:
 
     def add_catalog(
         self, source_id: str, *, status: str = "adopted", kind: str = "books",
-        toc: Sequence[str] = ("- 1 Basics",),
+        toc: Sequence[str] = ("- 1 Basics",), extra_chapters: str | None = None,
     ) -> Path:
         """目録を置く。toc は目次の節に書くリストの行で、入れ子は字下げで表す。"""
         path = self.root / "catalog" / kind / f"{source_id}.md"
@@ -33,7 +33,8 @@ class KnowledgeRepo:
             "    edition: 1\n"
             '    title: "Synthetic Book"\n'
             "    reference: true\n"
-            "---\n\n"
+            + (f"    extra_chapters: {extra_chapters}\n" if extra_chapters is not None else "")
+            + "---\n\n"
             "# Synthetic Book\n\n"
             "## 目次 (en)\n\n"
             "合成の目次。\n\n"

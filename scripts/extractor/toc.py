@@ -1,17 +1,19 @@
 """目録の目次を読み、章と、章の範囲を区切る項目に分ける。
 
-章の指し方は spec/catalog.md の「章と節の指し方」に従う。番号のある項目が章である。
+章の指し方は spec/catalog.md の「章と節の指し方」に従う。章として読むのは、番号の
+ある項目と、参照の正本の版の `extra_chapters` に書いた番号のない項目である。ほかの
 番号のない項目（Preface、Index、部の見出しなど）は章にせず、章の範囲の区切りにする。
 章の下の項目（節）は読まない。
 """
 from __future__ import annotations
 
+import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from extractor.errors import ExtractError
-from extractor.frontmatter import read_reference_lang
+from extractor.frontmatter import read_reference_edition
 
 _NUMBERED = re.compile(
     r"(?:chapter\s+(\d+)\s*[.:：]?\s*|第\s*(\d+)\s*章\s*[.:：]?\s*|(\d+)(?:[.:]\s+|：\s*|\s+))(\S.*)",
@@ -23,6 +25,7 @@ _NUMBERED = re.compile(
 class TocItem:
     number: str | None  # 章の番号。番号のない項目は None
     title: str  # 番号と区切りを除いた見出し
+    chapter: str | None  # 章として読むときの指し方。読まない項目は None
 
 
 @dataclass
@@ -38,13 +41,47 @@ def read_toc(catalog_path: Path) -> list[TocItem]:
     """参照の正本の版の目次から、章と区切りの項目を、目次の順に返す。"""
     lines = catalog_path.read_text(encoding="utf-8").split("\n")
     # 版を持たない出典（標準など）は、言語を分けない「目次」の節を読む。
-    lang = read_reference_lang(catalog_path)
-    items = _flatten(_parse_list(_toc_section(lines, lang)))
-    if not any(item.number is not None for item in items):
+    edition = read_reference_edition(catalog_path)
+    nodes = _parse_list(_toc_section(lines, edition.get("lang")))
+    items = _read_extra_chapters(_flatten(nodes), edition, catalog_path.name)
+    if not any(item.chapter is not None for item in items):
         raise ExtractError(
-            f"目録の {catalog_path.name} の目次に、番号の付いた章がない"
+            f"目録の {catalog_path.name} の目次に、番号の付いた章も extra_chapters の章もない"
         )
     return items
+
+
+def _read_extra_chapters(
+    items: list[tuple[TocItem, bool]], edition: dict[str, str], name: str
+) -> list[TocItem]:
+    """`extra_chapters` に書いた項目を、章として読む項目にする。"""
+    titles = _extra_chapter_titles(edition, name)
+    # 章にできるのは、番号がなく、章を束ねてもいない項目だけである。
+    allowed = {item.title for item, is_part in items if item.number is None and not is_part}
+    unknown = [title for title in titles if title not in allowed]
+    if unknown:
+        raise ExtractError(
+            f"目録の {name} の extra_chapters にある {'、'.join(unknown)} は、"
+            "目次の番号のない項目にない（部と節は書けない）"
+        )
+    return [
+        replace(item, chapter=item.title) if item.title in titles and item.number is None else item
+        for item, _ in items
+    ]
+
+
+def _extra_chapter_titles(edition: dict[str, str], name: str) -> list[str]:
+    if "extra_chapters" not in edition:
+        return []
+    try:
+        titles = json.loads(edition["extra_chapters"])
+    except json.JSONDecodeError:
+        titles = None
+    if not isinstance(titles, list) or not all(isinstance(t, str) for t in titles):
+        raise ExtractError(
+            f'目録の {name} の extra_chapters は、1行の一覧で書く（例：["Conclusion"]）'
+        )
+    return titles
 
 
 def _toc_section(lines: list[str], lang: str | None) -> list[str]:
@@ -78,16 +115,19 @@ def _parse_list(lines: list[str]) -> list[_Node]:
 def _parse_item(text: str) -> TocItem:
     match = _NUMBERED.fullmatch(text)
     if match is None:
-        return TocItem(None, text)
+        return TocItem(None, text, None)
     *numbers, title = match.groups()
-    return TocItem(next(n for n in numbers if n), title)
+    number = next(n for n in numbers if n)
+    return TocItem(number, title, number)
 
 
-def _flatten(nodes: list[_Node]) -> list[TocItem]:
+def _flatten(nodes: list[_Node]) -> list[tuple[TocItem, bool]]:
+    """章と区切りの項目を並べる。2つ目の値は、章を束ねる項目（部）かどうか。"""
     items = []
     for node in nodes:
-        items.append(node.item)
-        # 章を束ねる項目（部）だけは、下の章を読む。
-        if node.item.number is None and node.has_chapter():
+        is_part = node.item.number is None and node.has_chapter()
+        items.append((node.item, is_part))
+        # 部だけは、下の章を読む。
+        if is_part:
             items.extend(_flatten(node.children))
     return items

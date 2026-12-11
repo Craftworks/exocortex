@@ -1,7 +1,7 @@
 """Markdown ファイルの先頭の frontmatter から、抽出器が使う値を読む。
 
 YAML のパーサは依存に入れていない。要るのは `status` や `mode` のような最上位の
-スカラー値と、目録の参照の正本の版の言語だけなので、それだけを読む。
+スカラー値と、目録の参照の正本の版の項目だけなので、それだけを読む。
 """
 from __future__ import annotations
 
@@ -24,16 +24,21 @@ def read_top_level(path: Path) -> dict[str, str]:
     return values
 
 
-def read_reference_lang(path: Path) -> str | None:
-    """`editions` のうち `reference: true` の版の `lang`。版がなければ None。"""
-    lang = None
+def read_reference_edition(path: Path) -> dict[str, str]:
+    """`editions` のうち `reference: true` の版の項目。版がなければ空の辞書を返す。
+
+    版の直下の行に書かれた値だけを、書かれたとおりに返す。引用符も外さない。
+    """
+    editions: list[dict[str, str]] = []
     for line in _frontmatter_lines(path):
-        stripped = line.strip()
-        if stripped.startswith("- lang:"):
-            lang = _unquote(stripped.partition(":")[2].strip())
-        elif stripped == "reference: true" and lang:
-            return lang
-    return None
+        if line.startswith("  - "):
+            editions.append({})
+        elif not line.startswith("    ") or line.startswith("     "):
+            continue
+        key, sep, value = line[4:].partition(":")
+        if sep and editions:
+            editions[-1][key.strip()] = value.strip()
+    return next((e for e in editions if e.get("reference") == "true"), {})
 
 
 def _frontmatter_lines(path: Path) -> list[str]:

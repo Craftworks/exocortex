@@ -35,7 +35,7 @@ def _textize_into_workdir(plan, repo_root: Path) -> None:
     textized = textize(plan.source)
     split = split_chapters(textized.reading_order(), toc)
     metadata = textized.metadata | {
-        "chapters": [{"chapter": c.number, "lines": list(c.lines)} for c in split.chapters],
+        "chapters": [{"chapter": c.ref, "lines": list(c.lines)} for c in split.chapters],
         "unread_chapters": split.unread,
     }
     write_private(workdir / "full_text.txt", textized.text)

@@ -8,8 +8,8 @@
 2. 後に続く本文の量。目次の順を守る行の並びのうち、次の見出しらしい行までの
    本文が、合わせて最も多くなる並びを選ぶ
 
-番号のない区切り（Summary など）は、章の中の節と同じ名前のことがある。後付けは
-後ろにあるので、次の見出しより手前にある同じ名前の行のうち、最後の行を区切りにする。
+番号のない項目（Summary や Conclusion など）は、章の中の節と同じ名前のことがある。
+本物は後ろにあるので、次の見出しより手前にある同じ名前の行のうち、最後の行を選ぶ。
 """
 from __future__ import annotations
 
@@ -27,14 +27,14 @@ MAX_TITLE_LINES = 3
 
 @dataclass(frozen=True)
 class Chapter:
-    number: str
+    ref: str  # 章の指し方。番号か、番号のない章の見出し
     lines: tuple[int, int]  # 全文テキストの行。両端を含み、1から数える
 
 
 @dataclass(frozen=True)
 class ChapterSplit:
     chapters: list[Chapter]
-    unread: list[str]  # 本文で見つからないか、見出しのほかに本文がない章の番号
+    unread: list[str]  # 本文で見つからないか、見出しのほかに本文がない章
 
 
 class _Form(IntEnum):
@@ -66,17 +66,17 @@ def split_chapters(lines: list[str], toc: list[TocItem]) -> ChapterSplit:
     read = set()
     ends = [h.start for h in headings[1:]] + [len(lines)]
     for heading, end in zip(headings, ends):
-        number = toc[heading.item].number
-        if number is None:
+        ref = toc[heading.item].chapter
+        if ref is None:
             continue
         while end > heading.stop and not normalized[end - 1]:
             end -= 1
         if end > heading.stop:
-            chapters.append(Chapter(number, (heading.start + 1, end)))
+            chapters.append(Chapter(ref, (heading.start + 1, end)))
             read.add(heading.item)
     unread = [
-        item.number for index, item in enumerate(toc)
-        if item.number is not None and index not in read
+        item.chapter for index, item in enumerate(toc)
+        if item.chapter is not None and index not in read
     ]
     return ChapterSplit(chapters, unread)
 
@@ -163,7 +163,7 @@ def _align(lines: list[str], headings: list[_Heading]) -> list[_Heading]:
 def _defer_boundaries(
     chosen: list[_Heading], found: list[_Heading], toc: list[TocItem], end: int
 ) -> list[_Heading]:
-    """番号のない区切りを、次の見出しより手前にある、同じ項目の最後の行に移す。"""
+    """番号のない項目を、次の見出しより手前にある、同じ項目の最後の行に移す。"""
     deferred = []
     stops = [h.start for h in chosen[1:]] + [end]
     for heading, stop in zip(chosen, stops):
