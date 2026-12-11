@@ -158,13 +158,14 @@ def _candidate(value, where: str) -> Candidate:
     return Candidate(
         one_line_string(claim, MAX_CLAIM_CHARS, f"{where}の claim"),
         one_line_string(slug, MAX_SLUG_CHARS, f"{where}の slug"),
-        _anchors(anchors, f"{where}の anchors"),
+        parse_anchors(anchors, f"{where}の anchors"),
         boolean(low_confidence, f"{where}の low_confidence"),
         boolean(conflict, f"{where}の conflict"),
     )
 
 
-def _anchors(value, where: str) -> list[str]:
+def parse_anchors(value, where: str) -> list[str]:
+    """照合に使う句の一覧を読む。数か長さの上限を超えたら ExtractError を投げる。"""
     if not isinstance(value, list) or not 1 <= len(value) <= MAX_ANCHORS:
         raise ExtractError(f"{where}は、1つ以上{MAX_ANCHORS}つまでの一覧にする")
     return [_anchor(a, f"{where}の {i} 番目") for i, a in enumerate(value, 1)]

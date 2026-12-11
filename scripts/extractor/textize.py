@@ -46,7 +46,7 @@ def _textize(source: SourceFile) -> Textized:
         _check_size(source)
         raw_text, reading_order_chars = extract_with_ebooklib(str(source.path))
         images_dropped = count_epub_images(str(source.path))
-        source_sha256 = _sha256_file(source)
+        source_sha256 = sha256_file(source)
     except ExtractError:
         raise
     except Exception as e:
@@ -87,6 +87,6 @@ def _check_size(source: SourceFile) -> None:
         )
 
 
-def _sha256_file(source: SourceFile) -> str:
+def sha256_file(source: SourceFile) -> str:
     with source.path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()

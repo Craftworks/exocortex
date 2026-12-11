@@ -1,7 +1,8 @@
-"""主張ファイルと citations の案を組み立てる。形式は spec/claims.md と spec/citations.md。
+"""主張ファイルと citations の組み立てと読み取り。形式は spec/claims.md と spec/citations.md。
 
 来歴記録と主張の YAML のブロックに本文系のキーがあれば、組み立てる段階でエラーにする。
-YAML のパーサは依存に入れていないので、書くのに要る形だけを自分で書く。
+YAML のパーサは依存に入れていないので、要る形だけを自分で読み書きする。読むときは、
+一覧は `["a", "b"]` のように1行で書かれたものだけを読む。
 """
 from __future__ import annotations
 
@@ -23,6 +24,12 @@ _YAML_WORDS = frozenset({"true", "false", "yes", "no", "on", "off", "y", "n", "n
 _YAML_UNPRINTABLE = re.compile("[\x7f-\x9f  ﻿￾￿]")
 # 行頭にあると、段落ではなく見出しや一覧やコードと読まれる文字と、番号の区切り。
 _BLOCK_MARKER = re.compile(r"^(?:(\d+)(?=[.)])|(?=[#>*+=_`~<|\[\\-]))")
+
+
+_YAML_BLOCK = re.compile(r"^```yaml[ \t]*\n(.*?)^```[ \t]*$", re.MULTILINE | re.DOTALL)
+# 表の行の、区切りの | に続くセル。セルの中の | は \| と書く。
+_CELL = re.compile(r"\|((?:\\.|[^|\\])+)")
+_ESCAPED = re.compile(r"\\(.)")
 
 
 # citations の節の列で、目次の節と一致が取れないときと、目次に節がないときに書く値。
@@ -64,6 +71,52 @@ def render_citations(source_id: str, claims: list[Claim]) -> str:
         f"---\n{_yaml({'id': source_id})}---\n\n# {source_id}\n\n"
         f"| 主張 ID | 章 | 節 |\n|---|---|---|\n{rows}"
     )
+
+
+@dataclass(frozen=True)
+class RecordedClaim:
+    """主張ファイルの YAML のブロックから読んだ値。読めない値は None。"""
+
+    claim_id: str | None
+    anchors: object
+    lines: object
+
+
+def read_claims(text: str) -> list[RecordedClaim]:
+    claims = []
+    for block in _YAML_BLOCK.findall(text):
+        values = {}
+        for line in block.split("\n"):
+            key, colon, value = line.partition(":")
+            if colon:
+                values[key] = _read_value(value.strip())
+        claim_id = values.get("id")
+        claims.append(RecordedClaim(
+            claim_id if isinstance(claim_id, str) and claim_id else None,
+            values.get("anchors"), values.get("lines"),
+        ))
+    return claims
+
+
+def read_citation_chapters(text: str) -> dict[str, str]:
+    """citations の表の、主張 ID ごとの章。"""
+    chapters = {}
+    for line in text.split("\n"):
+        if not line.startswith("|"):
+            continue
+        cells = [_ESCAPED.sub(r"\1", cell.strip()) for cell in _CELL.findall(line)]
+        if len(cells) >= 2 and "#" in cells[0]:
+            chapters[cells[0]] = cells[1]
+    return chapters
+
+
+def _read_value(value: str):
+    if value[:1] not in ('"', "["):
+        return value
+    try:
+        return json.loads(value)
+    except (ValueError, RecursionError):
+        return None
 
 
 def _cell(value: str) -> str:

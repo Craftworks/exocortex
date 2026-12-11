@@ -97,7 +97,7 @@ def main(argv=None, *, repo_root=None, model=None):
     if args.command == "show":
         return run_show(args.target)
     if args.command == "check":
-        return run_check()
+        return run_check(repo_root=Path(repo_root) if repo_root else REPO_ROOT)
     return 2
 
 

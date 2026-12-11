@@ -6,7 +6,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from extractor.errors import ExtractError
+from extractor.errors import ExtractError, SourceMissing
 from extractor.frontmatter import read_top_level
 
 # 出典の種類。信頼度の高い順で、catalog/、claims/、corpus の分け方と同じ。
@@ -58,7 +58,12 @@ def check_preconditions(mode: str, source_id: str, repo_root: Path) -> Extractio
                 f"{claims.relative_to(repo_root)} は grounded 方式の主張ファイルである。"
                 "照合済みの主張を research 方式の仮の主張で上書きしない"
             )
-    source = find_source_file(entry) if mode == "grounded" else None
+    source = None
+    if mode == "grounded":
+        try:
+            source = find_source_file(entry)
+        except SourceMissing as e:
+            raise ExtractError(f"{e}。原典なしに照合済みの主張は作らない") from e
     return ExtractionPlan(entry=entry, source=source)
 
 
@@ -80,10 +85,10 @@ def find_source_file(entry: CatalogEntry) -> SourceFile:
     """corpus から原典ファイルを探す。同じ出典 ID の EPUB と PDF があれば EPUB を使う。"""
     corpus = os.environ.get("EXOCORTEX_CORPUS", "")
     if not corpus:
-        raise ExtractError("環境変数 EXOCORTEX_CORPUS が設定されていない。corpus の場所を設定する")
+        raise SourceMissing("環境変数 EXOCORTEX_CORPUS が設定されていない。corpus の場所を設定する")
     corpus_root = Path(corpus)
     if not corpus_root.is_dir():
-        raise ExtractError(f"EXOCORTEX_CORPUS の {corpus_root} がディレクトリではない")
+        raise SourceMissing(f"EXOCORTEX_CORPUS の {corpus_root} がディレクトリではない")
 
     def candidate(ext: str) -> SourceFile:
         return SourceFile(corpus_root, PurePosixPath(entry.kind, f"{entry.source_id}.{ext}"))
@@ -93,13 +98,11 @@ def find_source_file(entry: CatalogEntry) -> SourceFile:
         return epub
     pdf = candidate("pdf")
     if pdf.path.is_file():
-        raise ExtractError(
+        raise SourceMissing(
             f"corpus にある原典は {pdf.relpath} だけである。"
             "grounded 方式の抽出は EPUB の原典にだけ対応している"
         )
-    raise ExtractError(
-        f"corpus に原典 {epub.relpath} がない。原典なしに照合済みの主張は作らない"
-    )
+    raise SourceMissing(f"corpus に原典 {epub.relpath} がない")
 
 
 def find_catalog_entry(repo_root: Path, source_id: str) -> CatalogEntry:
