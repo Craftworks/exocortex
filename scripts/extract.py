@@ -15,6 +15,7 @@ from extractor.generate import (CANDIDATES_MODEL, OUTPUT_SCHEMA, Candidate,
                                 build_prompt, parse_output)
 from extractor.grounding import SUPPORTED, VERDICTS, Grounder
 from extractor.identify import check_slugs, drop_duplicates
+from extractor.keep import keep_beside_source
 from extractor.model import ClaudeCodeModel
 from extractor.preconditions import check_preconditions, framework_commit
 from extractor.replies import Replies
@@ -39,7 +40,7 @@ def run_extract(mode, source_id, *, repo_root: Path, parallel: int, model=None):
             return 0
         model.check_available()
         commit = framework_commit(repo_root)
-        workdir, textized, split = _textize_into_workdir(plan, repo_root)
+        workdir, textized, split = _textize_and_save(plan, repo_root)
         lines = textized.reading_order()
         replies = Replies(model, workdir, parallel=parallel)
         candidates, unreadable = _generate_candidates(replies, lines, split.chapters)
@@ -63,8 +64,11 @@ def run_extract(mode, source_id, *, repo_root: Path, parallel: int, model=None):
     return 0
 
 
-def _textize_into_workdir(plan, repo_root: Path):
-    """全文テキストとメタデータを作業場所に書き、作業場所、テキスト化の結果、章を返す。"""
+def _textize_and_save(plan, repo_root: Path):
+    """全文テキストとメタデータを、作業場所と原典の隣に書く。
+
+    (作業場所, テキスト化の結果, 章) を返す。
+    """
     print(f"原典: {plan.source.label}")
     toc = read_toc(plan.entry.path)
     workdir = prepare_workdir(plan.entry.source_id, repo_root)
@@ -78,9 +82,13 @@ def _textize_into_workdir(plan, repo_root: Path):
         "chapters": [{"chapter": c.ref, "lines": list(c.lines)} for c in split.chapters],
         "unread_chapters": split.unread,
     }
+    metadata_json = _to_json(metadata)
     write_private(workdir / "full_text.txt", textized.text)
-    _write_json(workdir / "metadata.json", metadata)
+    write_private(workdir / "metadata.json", metadata_json)
     print(f"全文テキストとメタデータ: {workdir}")
+    kept = keep_beside_source(
+        plan.source, {".txt": textized.text, ".json": metadata_json}, repo_root)
+    print(f"原典の隣に残した全文テキストとメタデータ: {'、'.join(map(str, kept))}")
     unread = "、".join(split.unread) or "なし"
     print(f"章: {len(split.chapters)} 件、読めなかった章: {unread}")
     if not split.chapters:
@@ -217,4 +225,8 @@ def _claim(source_id: str, chapter, candidate: dict) -> Claim:
 
 
 def _write_json(path: Path, value) -> None:
-    write_private(path, json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+    write_private(path, _to_json(value))
+
+
+def _to_json(value) -> str:
+    return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
