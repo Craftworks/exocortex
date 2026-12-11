@@ -217,6 +217,21 @@ def test_a_line_shared_by_candidates_is_handed_over_once(screen):
     for call in model.calls[1:]:
         assert handed_lines(call.prompt) == body[4:11]
         assert evidence_of(call.prompt) == [body[6:11], body[4:9]]
+        # データの別の場所や指示の文にも、本文を重ねて書かない。
+        assert [call.prompt.count(line) for line in body] == [0] * 4 + [1] * 7 + [0] * 9
+
+
+def test_a_call_does_not_get_the_evidence_of_another_call(screen):
+    body = [f"line {n}." for n in range(1, 21)]
+
+    result, model = screen(
+        [[candidate("line 3", slug="plain"), candidate("line 18", slug="marked", conflict=True)]],
+        bodies=[body])
+
+    assert result.code == 0, result.err
+    plain, marked, both = [handed_lines(c.prompt) for c in model.calls[1:]]
+    assert (plain, marked) == (body[0:5], body[15:20])
+    assert both == [*body[0:5], *body[15:20]]
 
 
 def test_anchors_far_apart_do_not_hand_over_what_lies_between(screen):

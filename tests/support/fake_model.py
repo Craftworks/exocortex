@@ -34,16 +34,19 @@ def judged_items(prompt: str) -> list[dict] | None:
 
 def evidence_of(prompt: str) -> list[list[str]]:
     """判定の呼び出しの候補ごとに、evidence が指す本文の行を返す。"""
-    data = _judged_data(prompt)
-    assert data is not None
+    data = _expect_judged_data(prompt)
     return [[data["lines"][str(n)] for n in item["evidence"]] for item in data["candidates"]]
 
 
 def handed_lines(prompt: str) -> list[str]:
     """判定の呼び出しに渡した本文の行を、渡した順に返す。"""
+    return list(_expect_judged_data(prompt)["lines"].values())
+
+
+def _expect_judged_data(prompt: str) -> dict:
     data = _judged_data(prompt)
     assert data is not None
-    return list(data["lines"].values())
+    return data
 
 
 def _judged_data(prompt: str) -> dict | None:

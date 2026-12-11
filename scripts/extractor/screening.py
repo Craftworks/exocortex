@@ -78,7 +78,7 @@ def screen(replies, candidates: list[dict], chapters: list[Chapter], lines: list
     chapter_lines = {c.ref: c.lines for c in chapters}
     grounder = Grounder(chapters, lines)
 
-    def evidence(candidate: dict) -> list[int]:
+    def evidence_lines(candidate: dict) -> list[int]:
         ref = candidate["chapter"]
         spans = grounder.verify(ref, candidate["anchors"]).spans
         return _lines_around(spans, chapter_lines[ref])
@@ -92,7 +92,7 @@ def screen(replies, candidates: list[dict], chapters: list[Chapter], lines: list
             judged: dict[int, tuple[bool, str]] = {}
             for step, model_id, batch in _route(stage, stage_model, in_chapter):
                 used[step] = model_id
-                prompt = _build_prompt(stage, [(c["claim"], evidence(c)) for c in batch], lines)
+                prompt = _build_prompt(stage, [(c["claim"], evidence_lines(c)) for c in batch], lines)
                 try:
                     judgments = replies.ask(
                         prompt, model_id=model_id, schema=_OUTPUT_SCHEMA,
