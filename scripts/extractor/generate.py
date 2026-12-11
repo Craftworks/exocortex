@@ -148,8 +148,8 @@ def parse_output(reply: str, ref: str) -> ChapterOutput:
 def _candidate(value, where: str) -> Candidate:
     claim, slug, anchors = _fields(value, ("claim", "slug", "anchors"), where)
     return Candidate(
-        _line(claim, MAX_CLAIM_CHARS, f"{where}の claim"),
-        _line(slug, MAX_SLUG_CHARS, f"{where}の slug"),
+        _one_line_string(claim, MAX_CLAIM_CHARS, f"{where}の claim"),
+        _one_line_string(slug, MAX_SLUG_CHARS, f"{where}の slug"),
         _anchors(anchors, f"{where}の anchors"),
     )
 
@@ -196,7 +196,7 @@ def _string(value, max_chars: int, where: str) -> str:
     return text
 
 
-def _line(value, max_chars: int, where: str) -> str:
+def _one_line_string(value, max_chars: int, where: str) -> str:
     return _string(_one_line(value, where), max_chars, where)
 
 

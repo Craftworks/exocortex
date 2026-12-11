@@ -83,7 +83,7 @@ def _yaml(mapping: dict) -> str:
             for inner, inner_value in value.items():
                 _check_key(inner)
                 lines.append(f"  {inner}: {_scalar(inner_value)}")
-        elif key == "inputs":
+        elif key == "inputs":  # spec/claims.md の例のとおり、入力は1行に1つ書く
             lines.append(f"{key}:")
             lines.extend(f"  - {_scalar(v)}" for v in value)
         else:

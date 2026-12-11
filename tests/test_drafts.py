@@ -146,6 +146,25 @@ def test_list_of_section_names_at_the_chapter_start_is_not_the_headings(draft, w
     assert rows(workdir) == {"opening": ("1", "未確認"), "deep": ("1", "Deep Modules")}
 
 
+@pytest.mark.parametrize("body", [
+    # 節の見出しと同じ行が2つあり、どちらが見出しか分からない
+    ["Deep Modules", "Interfaces stay small.", "Layers", "Each layer differs.",
+     "Layers", "A long closing passage. " * 20],
+    # 本物の見出しは改名されていて、本文の短い行が節の名前に似ている
+    ["Deep Modules", "Interfaces stay small.", "layers.", "Each layer differs."],
+    # 節の名前の一覧があるだけで、見出しがない
+    ["Deep Modules", "Layers", "Interfaces stay small.", "Each layer differs."],
+], ids=["repeated", "similar-line", "list-only"])
+def test_section_is_not_guessed_from_a_line_that_may_not_be_the_heading(draft, workdir, body):
+    result = draft([[candidate("Interfaces stay small", slug="deep"),
+                     candidate("Each layer differs", slug="layers")]],
+                   toc=["- 1 Topic A", "  - Deep Modules", "  - Layers"],
+                   sections=[Section("Chapter 1", ["Topic A", *body])])
+
+    assert result.code == 0, result.err
+    assert rows(workdir) == {"deep": ("1", "未確認"), "layers": ("1", "未確認")}
+
+
 # --- 入力の隔離と、書き先 ---
 
 
@@ -246,9 +265,14 @@ def test_drafts_read_back_as_written_and_citations_hold_no_body(draft, workdir, 
         (f"synthetic-book#{' '.join(slug.split())}", anchors, " ".join(claim.split()))
         for claim, slug, anchors in given_candidates if "no such phrase" not in anchors
     ]
-    _, claims = workdir.claims_draft()
-    assert [(block["id"], block["anchors"], statement) for _, block, statement in claims] == expected
-    assert [heading for heading, _, _ in claims] == [claim_id for claim_id, _, _ in expected]
-    assert [row[0] for row in workdir.citations_draft()] == [claim_id for claim_id, _, _ in expected]
+    provenance, claims = workdir.claims_draft()
+    assert provenance["text_sha256"] == workdir.metadata()["text_sha256"]
+    assert provenance["unread_chapters"] == []
+    lines = [r["lines"] for r in workdir.candidates() if r["verdict"] == "supported"]
+    assert claims == [
+        (claim_id, {"id": claim_id, "status": "adopted", "anchors": anchors, "lines": found}, text)
+        for (claim_id, anchors, text), found in zip(expected, lines, strict=True)
+    ]
+    assert workdir.citations_draft() == [[claim_id, "1", "—"] for claim_id, _, _ in expected]
     published = workdir.citations_file.read_text(encoding="utf-8")
     assert "CLM" not in published and "ANC" not in published

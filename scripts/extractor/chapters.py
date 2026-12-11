@@ -11,14 +11,19 @@
 番号のない項目（Summary や Conclusion など）は、章の中の節と同じ名前のことがある。
 本物は後ろにあるので、次の見出しより手前にある同じ名前の行のうち、最後の行を選ぶ。
 
-節の見出しは、章の中で、章と同じく目次の順と後に続く本文の量で選ぶ。節の範囲は、
-次の節の見出しが見つかったときと、目次で最後の節のときだけ決まる。
+節は公開する citations に載るので、章より厳しく見つける。章のように本文の量で
+選ばず、見出しかもしれない行が章に1つだけのときに見出しとする。別の節の名前と
+続けて並ぶ行は、節の一覧とみなして数えない。見出しと目次の違いとして無視するのは、
+字形と空白と大文字小文字だけである。節の範囲は、次に見つかる見出しが目次で次の節の
+ときと、目次で最後の節の後ろに見出しがないときだけ決まる。
 """
 from __future__ import annotations
 
 import itertools
 import re
 import unicodedata
+from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import IntEnum
 
@@ -105,24 +110,40 @@ def split_chapters(lines: list[str], toc: list[TocItem]) -> ChapterSplit:
 
 def _find_sections(lines: list[str], start: int, titles: tuple[str, ...]) -> tuple[Section, ...]:
     """start から lines の終わりまでの章の本文で、範囲の決まる節を返す。"""
-    keys = [_squash(_normalize(title)) for title in titles]
-    found = []
-    for at in range(start, len(lines)):
-        for index, key in enumerate(keys):
-            length = _title_length(lines, at, key)
-            if length:
-                found.append(_Heading(index, at, at + length))
-    headings = _align(lines, found)
+    headings = _unique_section_headings(lines, start, titles)
     sections = []
     for heading, following in zip(headings, [*headings[1:], None]):
-        if following is not None and following.item == heading.item + 1:
-            end = following.start
-        elif heading.item == len(titles) - 1:
+        if following is None and heading.item == len(titles) - 1:
             end = len(lines)
+        elif following is not None and following.item == heading.item + 1:
+            end = following.start
         else:
             continue
         sections.append(Section(titles[heading.item], (heading.start + 1, end)))
     return tuple(sections)
+
+
+def _unique_section_headings(
+    lines: list[str], start: int, titles: tuple[str, ...]
+) -> list[_Heading]:
+    """節の見出しだと言える行を、行の順に返す。"""
+    keys = [_unspaced(_normalize(title)) for title in titles]
+    found = [
+        _Heading(index, at, at + length)
+        for at in range(start, len(lines)) if lines[at]
+        for index, key in enumerate(keys)
+        if (length := _title_length(lines, at, key, _unspaced))
+    ]
+    # 間に空行しかない2つは、続けて並んでいる。
+    following = {h: next((i for i in range(h.stop, len(lines)) if lines[i]), None) for h in found}
+    listed = {
+        heading
+        for a in found for b in found if following[a] == b.start
+        for heading in (a, b)
+    }
+    candidates = [h for h in found if h not in listed]
+    count = Counter(h.item for h in candidates)
+    return [h for h in candidates if count[h.item] == 1]
 
 
 def _find_headings(lines: list[str], toc: list[TocItem], loosest: _Form) -> list[_Heading]:
@@ -163,13 +184,19 @@ def _heading_length(lines: list[str], start: int, item: TocItem, loosest: _Form)
     return _title_length(lines, start, title) if loosest >= _Form.TITLE else 0
 
 
-def _title_length(lines: list[str], start: int, title: str) -> int:
-    """start の行から title が書かれているなら、その行数を返す。そうでなければ 0。"""
+def _title_length(
+    lines: list[str], start: int, title: str, squash: Callable[[str], str] | None = None
+) -> int:
+    """start の行から title が書かれているなら、その行数を返す。そうでなければ 0。
+
+    行は squash にかけて比べる。title には、同じものをかけてから渡す。
+    """
+    squash = squash or _squash
     joined = ""
     for length, line in enumerate(lines[start:start + MAX_TITLE_LINES], 1):
         if not line:
             break
-        joined += _squash(line)
+        joined += squash(line)
         if joined == title:
             return length
     return 0
@@ -227,6 +254,11 @@ def _normalize(text: str) -> str:
     """見出しを比べる形。字形と空白と大文字小文字の違いを無視する。"""
     text = unicodedata.normalize("NFKC", text).translate(_QUOTES_AND_DASHES)
     return " ".join(text.split()).casefold()
+
+
+def _unspaced(text: str) -> str:
+    """見出しの折り返し方が目録と違っても比べられる形にする。記号は残す。"""
+    return text.replace(" ", "")
 
 
 def _squash(text: str) -> str:
