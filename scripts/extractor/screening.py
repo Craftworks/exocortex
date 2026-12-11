@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+from functools import partial
 from itertools import groupby
 
 from extractor.chapters import Chapter
@@ -68,7 +69,7 @@ _OUTPUT_SCHEMA = {
 }
 
 
-def screen(model, candidates: list[dict], chapters: list[Chapter], lines: list[str]):
+def screen(replies, candidates: list[dict], chapters: list[Chapter], lines: list[str]):
     """candidates を判定し、(通った候補, 落とした (候補, 工程, 理由), 使った工程のモデル) を返す。
 
     candidates は章の順に並び、chapter、claim、anchors、low_confidence、conflict を持つ。
@@ -91,12 +92,13 @@ def screen(model, candidates: list[dict], chapters: list[Chapter], lines: list[s
             for step, model_id, batch in _route(stage, stage_model, in_chapter):
                 used[step] = model_id
                 prompt = _build_prompt(stage, [(c["claim"], evidence(c)) for c in batch])
-                where = f"章 {ref} の判定（{stage}）の出力"
                 try:
-                    reply = model.ask(prompt, model_id=model_id, schema=_OUTPUT_SCHEMA)
+                    judgments = replies.ask(
+                        prompt, model_id=model_id, schema=_OUTPUT_SCHEMA,
+                        parse=partial(_parse, count=len(batch), where="出力"))
                 except BadOutput as e:
-                    raise BadOutput(f"{where}: {e}") from None
-                judged.update(zip(map(id, batch), _parse(reply, len(batch), where)))
+                    raise BadOutput(f"章 {ref} の判定（{stage}）: {e}") from None
+                judged.update(zip(map(id, batch), judgments))
             for candidate in in_chapter:
                 ok, reason = judged[id(candidate)]
                 if ok:

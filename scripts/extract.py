@@ -3,6 +3,7 @@ import json
 import sys
 from collections import Counter
 from dataclasses import asdict
+from functools import partial
 from pathlib import Path
 
 from extractor.chapters import split_chapters
@@ -13,6 +14,7 @@ from extractor.grounding import SUPPORTED, VERDICTS, Grounder
 from extractor.identify import check_slugs, drop_duplicates
 from extractor.model import ClaudeCodeModel
 from extractor.preconditions import check_preconditions, framework_commit
+from extractor.replies import Replies
 from extractor.screening import screen
 from extractor.textize import textize
 from extractor.toc import read_toc
@@ -25,6 +27,7 @@ DIGESTS_FILE = "digests.json"
 def run_extract(mode, source_id, *, repo_root: Path, model=None):
     """抽出を実行する。model を省くと、本物のヘッドレスの Claude Code を使う。"""
     model = model if model is not None else ClaudeCodeModel()
+    replies = None
     try:
         plan = check_preconditions(mode, source_id, repo_root)
         if mode == "research":
@@ -34,8 +37,11 @@ def run_extract(mode, source_id, *, repo_root: Path, model=None):
         commit = framework_commit(repo_root)
         workdir, textized, split = _textize_into_workdir(plan, repo_root)
         lines = textized.reading_order()
-        candidates, unreadable = _generate_candidates(model, workdir, lines, split.chapters)
-        passed, models = _sift(model, candidates, split.chapters, lines)
+        replies = Replies(model, workdir)
+        candidates, unreadable = _generate_candidates(replies, workdir, lines, split.chapters)
+        passed, models = _sift(replies, candidates, split.chapters, lines)
+        if replies.reused:
+            print(f"前の実行の応答を使い、呼び直さなかった呼び出し: {replies.reused} 件")
         unread = split.unread + unreadable
         provenance = _provenance(plan, repo_root, commit, textized, unread, models)
         _write_drafts(workdir, provenance, split.chapters, passed)
@@ -44,8 +50,11 @@ def run_extract(mode, source_id, *, repo_root: Path, model=None):
             # 案は書いたが、そろっていない。出力の不正を、成功として終わらせない。
             raise ExtractError(
                 f"モデルの出力が出力の形に合わず、読めなかった章がある: {'、'.join(unreadable)}")
+        replies.discard()
     except ExtractError as e:
         print(f"exocortex extract: エラー: {e}", file=sys.stderr)
+        if replies and replies.kept:
+            print("同じコマンドを実行し直すと、受け取った応答は呼び直さずに再開する", file=sys.stderr)
         return 1
     return 0
 
@@ -76,7 +85,7 @@ def _textize_into_workdir(plan, repo_root: Path):
     return workdir, textized, split
 
 
-def _generate_candidates(model, workdir: Path, lines: list[str], chapters):
+def _generate_candidates(replies, workdir: Path, lines: list[str], chapters):
     """章ごとに候補を作り、接地検証の結果を付ける。ダイジェストは作業場所に書く。
 
     (候補, 出力が形に合わず読めなかった章) を返す。
@@ -89,8 +98,8 @@ def _generate_candidates(model, workdir: Path, lines: list[str], chapters):
         first, last = chapter.lines
         prompt = build_prompt("\n".join(lines[first - 1:last]))
         try:
-            reply = model.ask(prompt, model_id=CANDIDATES_MODEL, schema=OUTPUT_SCHEMA)
-            output = parse_output(reply, chapter.ref)
+            output = replies.ask(prompt, model_id=CANDIDATES_MODEL, schema=OUTPUT_SCHEMA,
+                                 parse=partial(parse_output, ref=chapter.ref))
         except BadOutput as e:
             print(f"章 {chapter.ref} を読めなかった: {e}", file=sys.stderr)
             unreadable.append(chapter.ref)
@@ -113,7 +122,7 @@ def _generate_candidates(model, workdir: Path, lines: list[str], chapters):
     return candidates, unreadable
 
 
-def _sift(model, candidates: list[dict], chapters, lines: list[str]):
+def _sift(replies, candidates: list[dict], chapters, lines: list[str]):
     """照合、重複の除去、スラッグの確認、ふるい分けの順に落とす。
 
     落とした候補には、dropped（落ちた工程）と reason（理由）を書き足す。
@@ -129,7 +138,7 @@ def _sift(model, candidates: list[dict], chapters, lines: list[str]):
         remaining, rejected = check(remaining)
         for candidate, reason in rejected:
             _drop(candidate, stage, reason)
-    passed, rejected_by_model, models = screen(model, remaining, chapters, lines)
+    passed, rejected_by_model, models = screen(replies, remaining, chapters, lines)
     for candidate, stage, reason in rejected_by_model:
         _drop(candidate, stage, reason)
     return passed, models

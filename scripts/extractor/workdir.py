@@ -31,7 +31,7 @@ def prepare_workdir(source_id: str, repo_root: Path) -> Path:
     path = tmp_root
     for name in (WORK_ROOT, source_id):
         path = path / name
-        _make_private_dir(path)
+        make_private_dir(path)
     return path
 
 
@@ -45,7 +45,7 @@ def _is_inside(path: Path, directory: Path) -> bool:
     return any(os.path.samefile(p, directory) for p in (resolved, *resolved.parents))
 
 
-def _make_private_dir(path: Path) -> None:
+def make_private_dir(path: Path) -> None:
     try:
         path.mkdir(mode=0o700, exist_ok=True)
     except FileExistsError:
