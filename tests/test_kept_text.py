@@ -15,18 +15,6 @@ def source(corpus):
     return corpus.add_epub("synthetic-book", [Section("Chapter 1", ["一章の本文。"])])
 
 
-@pytest.fixture
-def run(cli, repo, claude_on_path):
-    """extract と同じ抽出を呼び、結果と、モデルが呼ばれたかを確かめるための偽物を返す。"""
-    repo.add_catalog("synthetic-book")
-
-    def call():
-        model = FakeModel()
-        return cli("extract", "--mode", "grounded", "synthetic-book", model=model), model
-
-    return call
-
-
 def test_full_text_and_metadata_are_kept_beside_the_source(source, extract, workdir):
     result = extract()
 
@@ -78,14 +66,15 @@ def test_kept_files_are_for_the_owner_only(source, extract, suffix, existing_mod
 
 @pytest.mark.parametrize("suffix", [".txt", ".json"])
 @pytest.mark.parametrize("target_exists", [True, False])
-def test_symlinked_kept_file_stops_without_writing_through_it(source, run, tmp_path, suffix,
+def test_symlinked_kept_file_stops_without_writing_through_it(source, extract, tmp_path, suffix,
                                                               target_exists):
+    model = FakeModel()
     outside = tmp_path / "outside"
     if target_exists:
         outside.write_text("untouched", encoding="utf-8")
     source.with_suffix(suffix).symlink_to(outside)
 
-    result, model = run()
+    result = extract(model)
 
     assert result.code != 0
     assert "シンボリックリンク" in result.err
@@ -96,12 +85,13 @@ def test_symlinked_kept_file_stops_without_writing_through_it(source, run, tmp_p
         assert not outside.exists()
 
 
-def test_symlinked_kind_folder_stops_without_writing_through_it(source, run, tmp_path):
+def test_symlinked_kind_folder_stops_without_writing_through_it(source, extract, tmp_path):
+    model = FakeModel()
     elsewhere = tmp_path / "elsewhere"
     source.parent.rename(elsewhere)
     source.parent.symlink_to(elsewhere, target_is_directory=True)
 
-    result, model = run()
+    result = extract(model)
 
     assert result.code != 0
     assert "シンボリックリンク" in result.err
@@ -109,12 +99,13 @@ def test_symlinked_kind_folder_stops_without_writing_through_it(source, run, tmp
     assert [path.name for path in elsewhere.iterdir()] == ["synthetic-book.epub"]
 
 
-def test_corpus_inside_the_repository_stops_without_writing(run, repo, monkeypatch):
+def test_corpus_inside_the_repository_stops_without_writing(extract, repo, monkeypatch):
+    model = FakeModel()
     inside = repo.root / "corpus"
     Corpus(inside).add_epub("synthetic-book")
     monkeypatch.setenv("EXOCORTEX_CORPUS", str(inside))
 
-    result, model = run()
+    result = extract(model)
 
     assert result.code != 0
     assert "リポジトリの中" in result.err
@@ -122,10 +113,11 @@ def test_corpus_inside_the_repository_stops_without_writing(run, repo, monkeypat
     assert [path.name for path in (inside / "books").iterdir()] == ["synthetic-book.epub"]
 
 
-def test_folder_without_permission_to_add_files_stops_before_the_model(source, run):
+def test_folder_without_permission_to_add_files_stops_before_the_model(source, extract):
+    model = FakeModel()
     source.parent.chmod(0o500)
     try:
-        result, model = run()
+        result = extract(model)
     finally:
         source.parent.chmod(0o700)
 
@@ -135,13 +127,14 @@ def test_folder_without_permission_to_add_files_stops_before_the_model(source, r
     assert model.calls == []
 
 
-def test_unwritable_metadata_leaves_the_full_text_as_it_was(source, run):
+def test_unwritable_metadata_leaves_the_full_text_as_it_was(source, extract):
     """全文テキストとメタデータは組なので、片方だけを新しくしない。"""
+    model = FakeModel()
     text, metadata = source.with_suffix(".txt"), source.with_suffix(".json")
     text.write_text("前の内容", encoding="utf-8")
     metadata.mkdir()
 
-    result, model = run()
+    result = extract(model)
 
     assert result.code != 0
     assert "synthetic-book.json に書けない" in result.err

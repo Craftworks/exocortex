@@ -19,7 +19,8 @@ from extractor.workdir import is_inside
 def keep_beside_source(source: SourceFile, contents: dict[str, str], repo_root: Path) -> list[Path]:
     """原典ファイルの名前の拡張子を contents のキーに替えたファイルに中身を書き、パスを返す。
 
-    どれか1つでも書けないときは、どのファイルの中身も変えない。
+    開けないファイルがあれば、前からあるファイルの中身は変えない。それより前に作った
+    空のファイルは残る。書いている途中の失敗では、書きかけが残るが、抽出し直せば直る。
     """
     folder = source.path.parent
     if folder.is_symlink():
