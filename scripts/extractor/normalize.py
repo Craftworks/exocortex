@@ -13,6 +13,7 @@ book-to-skill（virgiliojr94/book-to-skill）から借りたコードで、Exoco
 - U+2010 のハイフンを ASCII のハイフンにそろえる
 - 日本語の文字どうしの間の空白をなくす。日本語の本文は、語の間でないところで改行される
 - 行の並びを1行ずつ正規化してつなぐための line_break を足した
+- 語の途中の一致を除くための splits_word を足した
 - 行末ハイフンの結合を、空白をまとめた後に行う。改行で分かれた語も結合される
 - ハイフンの前後の文字を消費せずに調べる。「a- b- c」が1回で結合される
 - 小文字化に lower() ではなく casefold() を使い、最初に行う
@@ -20,12 +21,14 @@ book-to-skill（virgiliojr94/book-to-skill）から借りたコードで、Exoco
 from __future__ import annotations
 
 import re
+import unicodedata
 
 _WS = re.compile(r'\s+')
 _HYPHEN_BREAK = re.compile(r'(?<=\w)- (?=\w)')
 # 語を空白で分けない文字。かな、漢字、全角の記号。
 _UNSPACED = r'[\u3000-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uff60]'
 _UNSPACED_GAP = re.compile(rf'(?<={_UNSPACED}) (?={_UNSPACED})')
+_UNSPACED_CHAR = re.compile(_UNSPACED)
 
 
 def normalize(text: str) -> str:
@@ -53,3 +56,17 @@ def line_break(head: str, line: str) -> tuple[str, str]:
     if head and _UNSPACED_GAP.match(f'{head[-1]} {line[:1]}', 1):
         return head, ''
     return head, ' ' if head else ''
+
+
+def splits_word(before: str, after: str) -> bool:
+    """隣り合う2文字の間で切ると、語が途中で分かれるか。どちらかが空なら分かれない。
+
+    英数字のように、語を空白で分ける言語の文字が続くところが語の中である。
+    日本語の文字には、語の境界がないものとする。
+    """
+    return _in_word(before) and _in_word(after)
+
+
+def _in_word(char: str) -> bool:
+    # 文字、数字、結合文字。
+    return bool(char) and unicodedata.category(char)[0] in 'LNM' and not _UNSPACED_CHAR.match(char)

@@ -1,6 +1,7 @@
 """接地検証。照合に使う句（anchors）が、原典の全文テキストの章にあるかを調べる。
 
 章の行をつないで正規化した文字列の中から句を探すので、行をまたぐ句も見つかる。
+英数字の句は、語の途中には一致させない（「port」は「report」にない）。
 探すのは章の行範囲の中だけで、前付けや後付けは見ない。
 """
 from __future__ import annotations
@@ -9,7 +10,7 @@ import bisect
 from dataclasses import dataclass
 
 from extractor.chapters import Chapter
-from extractor.normalize import line_break, normalize
+from extractor.normalize import line_break, normalize, splits_word
 
 # 照合の結果。
 VERDICTS = ("supported", "wrong_chapter", "unfound")
@@ -43,11 +44,14 @@ class _ChapterText:
             self.text += line
 
     def occurrences(self, phrase: str) -> list[tuple[int, int]]:
-        """phrase がある場所を、(最初の行, 最後の行) の一覧で返す。"""
+        """phrase が語として現れる場所を、(最初の行, 最後の行) の一覧で返す。"""
         found = []
         at = self.text.find(phrase)
         while at >= 0:
-            found.append((self._line_at(at), self._line_at(at + len(phrase) - 1)))
+            end = at + len(phrase)
+            if not (splits_word(self.text[max(at - 1, 0):at], phrase[0])
+                    or splits_word(phrase[-1], self.text[end:end + 1])):
+                found.append((self._line_at(at), self._line_at(end - 1)))
             at = self.text.find(phrase, at + 1)
         return found
 
@@ -70,7 +74,8 @@ class Grounder:
         for index, (phrase, here) in enumerate(zip(phrases, found), 1):
             if here:
                 continue
-            others = [r for r, text in self._chapters.items() if r != ref and phrase in text.text]
+            others = [r for r, text in self._chapters.items()
+                      if r != ref and text.occurrences(phrase)]
             if not others:
                 return Verdict(UNFOUND, reason=f"anchors の {index} 番目が、どの章にもない")
             elsewhere.extend(r for r in others if r not in elsewhere)

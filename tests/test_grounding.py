@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 from hypothesis import HealthCheck, assume, given, settings
@@ -82,6 +83,42 @@ def test_candidates_outside_the_chapter_are_kept_with_a_reason(ground, workdir, 
     assert "lines" not in record
     # 理由には、原典の文も句も書かない。
     assert not any(anchor in record["reason"] for anchor in anchors)
+
+
+@pytest.mark.parametrize("body, anchor, verdict", [
+    (["See the report."], "port", "unfound"),  # 語の後ろ側
+    (["A portable tool."], "port", "unfound"),  # 語の前側
+    (["It has 1420 rows."], "42", "unfound"),
+    (["Deep modules."], "Deep module", "unfound"),  # 単数形は、複数形の中にあるとみなさない
+    (["A café."], "caf", "unfound"),  # ASCII でない文字も語の一部
+    (["A coun-", "ter example."], "coun", "unfound"),  # 行末ハイフンで分かれた語の一部
+    (["See the report.", "Open a port."], "port", "supported"),  # 後ろに語としての出現がある
+    (["Use (port) 42."], "port", "supported"),  # 記号は区切り
+    (["The port's number."], "port", "supported"),
+    (["設計はAPIを隠す。"], "API", "supported"),  # 日本語の文字は区切り
+    (["深いモジュール。"], "モジュ", "supported"),  # 日本語には語の境界を求めない
+    (["Call f(x) now."], "(x)", "supported"),  # 端が記号の句は、その側の境界を見ない
+])
+def test_alphanumeric_anchors_match_only_whole_words(ground, workdir, body, anchor, verdict):
+    result = ground([[candidate(anchor)]], bodies=[body])
+
+    assert result.code == 0, result.err
+    assert workdir.candidates()[0]["verdict"] == verdict
+
+
+def test_range_skips_occurrences_inside_a_longer_word(ground, workdir):
+    result = ground([[candidate("port")]], bodies=[["A report.", "filler.", "A port."]])
+
+    assert result.code == 0, result.err
+    line = line_number(workdir, "A port.")
+    assert workdir.candidates()[0]["lines"] == [line, line]
+
+
+def test_part_of_a_word_in_another_chapter_is_not_wrong_chapter(ground, workdir):
+    result = ground([[candidate("port")], []], bodies=[["filler."], ["A report."]])
+
+    assert result.code == 0, result.err
+    assert workdir.candidates()[0]["verdict"] == "unfound"
 
 
 def test_range_is_the_narrowest_one_when_anchors_repeat(ground, workdir):
@@ -273,6 +310,18 @@ def test_joining_line_by_line_matches_normalizing_at_once(lines):
     assert joined == normalize("\n".join(lines))
 
 
+# 空白で分ける言語の、語を作る文字。\u0307 は İ を casefold すると現れる結合文字。
+IN_WORD = r"(?:[^\W_ぁ-ヿ㐀-鿿]|\u0307)"
+
+
+def holds(text: str, anchor: str) -> bool:
+    """正規化した text に、anchor が語の途中で切れずに現れるか。"""
+    phrase = normalize(anchor)
+    left = f"(?<!{IN_WORD})" if re.match(IN_WORD, phrase[0]) else ""
+    right = f"(?!{IN_WORD})" if re.match(IN_WORD, phrase[-1]) else ""
+    return re.search(left + re.escape(phrase) + right, text) is not None
+
+
 PROPERTY = settings(
     max_examples=100, deadline=None,
     # 合成のリポジトリと作業場所は、例ごとに上書きするので、使い回してよい。
@@ -301,19 +350,19 @@ def test_supported_range_is_inside_the_chapter_and_holds_every_anchor(ground, wo
     for record in workdir.candidates():
         first, last = ranges[record["chapter"]]
         chapter_text = normalize("\n".join(lines[first - 1:last]))
-        everywhere = all(normalize(a) in chapter_text for a in record["anchors"])
+        everywhere = all(holds(chapter_text, a) for a in record["anchors"])
         assert (record["verdict"] == "supported") == everywhere, record
         if everywhere:
             start, end = record["lines"]
             assert first <= start <= end <= last
             held = normalize("\n".join(lines[start - 1:end]))
-            assert all(normalize(a) in held for a in record["anchors"]), record
+            assert all(holds(held, a) for a in record["anchors"]), record
             # 最小の範囲なので、どちらの端を1行削っても、句がそろわなくなる。行末ハイフンの
             # ある章は除く。範囲を切り出すと、章の中では結合されていた行が分かれるためである。
             hyphenated = any(line.endswith("-") for line in lines[first - 1:last])
             for shorter in () if hyphenated else (lines[start:end], lines[start - 1:end - 1]):
                 rest = normalize("\n".join(shorter))
-                assert not all(normalize(a) in rest for a in record["anchors"]), record
+                assert not all(holds(rest, a) for a in record["anchors"]), record
 
 
 @PROPERTY
