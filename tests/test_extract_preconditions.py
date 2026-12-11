@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import pytest
 
+from support.fake_model import FakeModel
+
 
 @pytest.mark.parametrize("mode", ["grounded", "research"])
 @pytest.mark.parametrize("status", ["undecided", "rejected"])
@@ -57,7 +59,7 @@ def test_preconditions_met_ends_normally_without_touching_the_repository(
     corpus.add_epub("synthetic-book")
     before = repo.snapshot()
 
-    result = cli("extract", "--mode", "grounded", "synthetic-book")
+    result = cli("extract", "--mode", "grounded", "synthetic-book", model=FakeModel())
 
     assert result.code == 0, result.err
     assert repo.snapshot() == before
@@ -68,7 +70,7 @@ def test_epub_is_chosen_over_pdf(cli, repo, corpus, claude_on_path):
     corpus.add("synthetic-book", "pdf")
     corpus.add_epub("synthetic-book")
 
-    result = cli("extract", "--mode", "grounded", "synthetic-book")
+    result = cli("extract", "--mode", "grounded", "synthetic-book", model=FakeModel())
 
     assert result.code == 0, result.err
     assert "corpus:books/synthetic-book.epub" in result.out

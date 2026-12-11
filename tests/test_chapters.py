@@ -361,7 +361,7 @@ def split_book(cli, repo, corpus, claude_on_path, exocortex_tmp):
             for i, lines in enumerate(sections)
         ])
         workdir.metadata_file.unlink(missing_ok=True)
-        result = cli("extract", "--mode", "grounded", "synthetic-book")
+        result = cli("extract", "--mode", "grounded", "synthetic-book", model=FakeModel())
         metadata = workdir.metadata()
         assert (result.code == 0) == bool(metadata["chapters"]), result.err
         return metadata, workdir.text().split("\n")

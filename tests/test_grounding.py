@@ -1,0 +1,318 @@
+"""spec のテスト5「接地検証」のうち抽出時の分。章ごとの候補と、句の照合。"""
+from __future__ import annotations
+
+import json
+
+import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+
+from extractor.normalize import normalize
+from support.epub import Section
+from support.fake_model import FakeModel, candidate, reply_json
+
+
+def chapter(number: int, title: str, paragraphs: list[str]) -> Section:
+    return Section(f"Chapter {number}", [title, *paragraphs])
+
+
+# 全文テキストでの章1は、"Chapter 1" の行から始まる4段落。
+CHAPTER_ONE = ["Deep modules hide detail.", "A module has an interface.",
+               "Shallow modules leak 42 details."]
+CHAPTER_TWO = ["Errors can be defined away.", "Masking handles exceptions low down."]
+
+
+@pytest.fixture
+def ground(cli, repo, corpus, claude_on_path, workdir):
+    """章ごとの本文と、章ごとに返す候補を与えて抽出し、結果を返す。
+
+    claims の i 番目は、i+1 章の呼び出しに返す。
+    """
+
+    def call(claims: list[list[dict]], bodies=(CHAPTER_ONE, CHAPTER_TWO), extra=()):
+        titles = [f"Topic {chr(65 + i)}" for i in range(len(bodies))]
+        repo.add_catalog("synthetic-book", toc=[
+            *(f"- {n} {t}" for n, t in enumerate(titles, 1)), "- Index",
+        ])
+        corpus.add_epub("synthetic-book", [
+            *(chapter(n, t, list(body)) for n, (t, body) in enumerate(zip(titles, bodies), 1)),
+            Section("Index", list(extra)),
+        ])
+        replies = iter([reply_json(*c) for c in claims])
+        model = FakeModel(reply=lambda prompt, model_id: next(replies))
+        return cli("extract", "--mode", "grounded", "synthetic-book", model=model)
+
+    return call
+
+
+def chapter_lines(workdir, ref: str) -> list[str]:
+    start, end = next(c["lines"] for c in workdir.metadata()["chapters"] if c["chapter"] == ref)
+    return workdir.text().split("\n")[start - 1:end]
+
+
+def line_number(workdir, line: str) -> int:
+    return workdir.text().split("\n").index(line) + 1
+
+
+def test_anchors_in_the_chapter_are_supported_with_the_smallest_range(ground, workdir):
+    result = ground([[candidate("Deep modules", "42 details", slug="deep", claim="深くする。")], []])
+
+    assert result.code == 0, result.err
+    assert workdir.candidates() == [{
+        "chapter": "1", "slug": "deep", "claim": "深くする。",
+        "anchors": ["Deep modules", "42 details"], "verdict": "supported",
+        "lines": [line_number(workdir, CHAPTER_ONE[0]), line_number(workdir, CHAPTER_ONE[2])],
+    }]
+
+
+@pytest.mark.parametrize("anchors, verdict", [
+    (["Errors can be defined away"], "wrong_chapter"),  # 章2にだけある
+    (["Deep modules", "Masking handles"], "wrong_chapter"),  # 1つだけ章2にある
+    (["no such phrase"], "unfound"),
+    (["Masking handles", "no such phrase"], "unfound"),  # どの章にもない句がある
+    (["zebra index entry"], "unfound"),  # 後付けにだけある
+])
+def test_candidates_outside_the_chapter_are_kept_with_a_reason(ground, workdir, anchors, verdict):
+    result = ground([[candidate(*anchors)], []], extra=["zebra index entry"])
+
+    assert result.code == 0, result.err
+    [record] = workdir.candidates()
+    assert record["verdict"] == verdict
+    assert record["reason"]
+    assert "lines" not in record
+    # 理由には、原典の文も句も書かない。
+    assert not any(anchor in record["reason"] for anchor in anchors)
+
+
+def test_range_is_the_narrowest_one_when_anchors_repeat(ground, workdir):
+    body = ["alpha early.", "filler.", "filler too.", "beta here.", "alpha late."]
+
+    result = ground([[candidate("alpha", "beta")]], bodies=[body])
+
+    assert result.code == 0, result.err
+    assert workdir.candidates()[0]["lines"] == [
+        line_number(workdir, "beta here."), line_number(workdir, "alpha late."),
+    ]
+
+
+@pytest.mark.parametrize("body, anchor, spanned", [
+    (["The author’s ‘view’ holds."], "author's 'view'", 1),  # アポストロフィの字形
+    (["The author's view holds."], "author’s view", 1),
+    (["A coun-", "ter example."], "counter example", 2),  # 行末ハイフン
+    (["A coun- ter example."], "counter", 1),
+    (["Deep   modules hide", "detail."], "Deep modules hide detail", 2),  # 空白
+    (["A well-known rule."], "well-known", 1),  # 空白のないハイフンは残す
+])
+def test_typography_does_not_reject_a_real_phrase(ground, workdir, body, anchor, spanned):
+    result = ground([[candidate(anchor)]], bodies=[body])
+
+    assert result.code == 0, result.err
+    record = workdir.candidates()[0]
+    assert record["verdict"] == "supported", record
+    first, last = record["lines"]
+    assert last - first + 1 == spanned
+
+
+# --- 入力の隔離（spec のテスト7） ---
+
+
+def test_each_call_gets_only_the_output_shape_and_its_chapter(cli, repo, corpus, claude_on_path,
+                                                              workdir):
+    repo.add_catalog("synthetic-book", toc=["- 1 Topic A", "- 2 Topic B", "- Index"])
+    repo.add_claims("synthetic-book", mode="research").write_text(
+        "---\nmode: research\n---\n\nRESEARCH-CLAIM-MARKER\n", encoding="utf-8")
+    citations = repo.root / "citations" / "books" / "synthetic-book.md"
+    citations.parent.mkdir(parents=True)
+    citations.write_text("CITATIONS-MARKER\n", encoding="utf-8")
+    corpus.add_epub("synthetic-book", [
+        chapter(1, "Topic A", CHAPTER_ONE), chapter(2, "Topic B", CHAPTER_TWO),
+        Section("Index", ["zebra index entry"]),
+    ])
+    model = FakeModel()
+
+    result = cli("extract", "--mode", "grounded", "synthetic-book", model=model)
+
+    assert result.code == 0, result.err
+    texts = ["\n".join(chapter_lines(workdir, ref)) for ref in ("1", "2")]
+    assert len(model.calls) == 2
+    assert all(call.prompt.endswith(text) for call, text in zip(model.calls, texts))
+    # 本文より前（出力の形）は章によらず同じで、本文のほかの情報を含まない。
+    [shape] = {call.prompt[: -len(text)] for call, text in zip(model.calls, texts)}
+    for marker in ("RESEARCH-CLAIM", "CITATIONS", "synthetic-book", "Synthetic Book", "Topic",
+                   "modules", "zebra"):
+        assert marker not in shape
+    for field in ("claim", "slug", "anchors", "digest"):
+        assert f'"{field}"' in shape
+    assert {call.model_id for call in model.calls} == {"claude-sonnet-5-5"}
+
+
+def test_digests_are_kept_per_chapter(cli, repo, corpus, claude_on_path, workdir):
+    repo.add_catalog("synthetic-book")
+    corpus.add_epub("synthetic-book")
+    model = FakeModel(reply=reply_json(summary="要旨の記録"))
+
+    result = cli("extract", "--mode", "grounded", "synthetic-book", model=model)
+
+    assert result.code == 0, result.err
+    assert workdir.digests() == [
+        {"chapter": "1", "summary": "要旨の記録", "concepts": [], "references": []},
+    ]
+
+
+# --- 出力の検査（spec のテスト4のうち句の上限） ---
+
+
+@pytest.mark.parametrize("anchors", [
+    [],
+    ["a", "b", "c", "d"],
+    ["あ" * 41],
+    ["one two three four five six seven eight nine"],
+    ["x" * 41],  # 英語でも、空白のない長い文字列は句ではない
+    [""],
+    ["  "],
+])
+def test_anchors_over_the_limits_stop_with_error(ground, workdir, anchors):
+    result = ground([[candidate("Deep modules")], [candidate(*anchors)]])
+
+    assert result.code != 0
+    assert "anchors" in result.err and "章 2" in result.err
+    assert not any(len(a.strip()) > 1 and a in result.err for a in anchors)
+    assert not workdir.candidates_file.exists()
+
+
+@pytest.mark.parametrize("anchors", [
+    ["a"],
+    ["a", "b", "c"],
+    ["あ" * 40],
+    ["one two three four five six seven eight"],  # 40文字を超えても、英語は8語まで
+])
+def test_anchors_at_the_limits_are_accepted(ground, workdir, anchors):
+    result = ground([[candidate(*anchors)]], bodies=[["filler."]])
+
+    assert result.code == 0, result.err
+    assert workdir.candidates()[0]["anchors"] == anchors
+
+
+def _reply(**overrides) -> str:
+    data = json.loads(reply_json(candidate("a")))
+    data.update(overrides)
+    return json.dumps(data)
+
+
+@pytest.mark.parametrize("reply", [
+    "not json SECRET",
+    "[]",
+    "{}",
+    "[" * 100_000,
+    _reply(extra="SECRET"),
+    _reply(claims="SECRET"),
+    _reply(claims=[{"claim": "x", "slug": "y"}]),
+    _reply(claims=[candidate("a") | {"lines": [1, 2]}]),  # 行範囲はモデルに書かせない
+    _reply(claims=[candidate("a") | {"chapter": "9"}]),
+    _reply(claims=[candidate("a", claim="SECRET" * 100)]),
+    _reply(claims=[candidate("a", slug="SECRET" * 20)]),
+    _reply(claims=[candidate("a", claim=" ")]),
+    _reply(claims=[candidate("a", claim="\ud800")]),  # UTF-8 で書けない
+    _reply(digest={"summary": "SECRET" * 200, "concepts": [], "references": []}),
+    _reply(digest={"summary": "x", "concepts": ["y"] * 11, "references": []}),
+])
+def test_output_not_matching_the_shape_stops_without_echoing_it(cli, repo, corpus, claude_on_path,
+                                                                workdir, reply):
+    repo.add_catalog("synthetic-book")
+    corpus.add_epub("synthetic-book")
+
+    result = cli("extract", "--mode", "grounded", "synthetic-book", model=FakeModel(reply=reply))
+
+    assert result.code != 0
+    assert "章 1" in result.err
+    assert "SECRET" not in result.err
+    assert not workdir.candidates_file.exists()
+
+
+def test_failed_run_does_not_leave_the_previous_candidates(cli, repo, corpus, claude_on_path,
+                                                           workdir):
+    repo.add_catalog("synthetic-book")
+    corpus.add_epub("synthetic-book")
+    assert cli("extract", "--mode", "grounded", "synthetic-book", model=FakeModel()).code == 0
+
+    result = cli("extract", "--mode", "grounded", "synthetic-book", model=FakeModel(reply="x"))
+
+    assert result.code != 0
+    assert not workdir.candidates_file.exists()
+
+
+# --- 性質 ---
+
+# 本文と句に使う語。繰り返し、行末ハイフン、字形の違いが起きやすい字を混ぜる。
+WORD = st.one_of(
+    st.sampled_from(["alpha", "beta", "al-", "pha", "it’s", "it's", "-", "ß", "İ", "設計", "ΟΔΟΣ"]),
+    st.text(st.sampled_from("abAB12- ’'あ漢"), min_size=1, max_size=5),
+)
+LINE = st.lists(WORD, min_size=1, max_size=5).map(" ".join)
+
+
+@settings(max_examples=500, deadline=None)
+@given(text=st.one_of(st.text(), st.lists(WORD, max_size=8).map("\n".join)))
+def test_normalizing_twice_changes_nothing(text):
+    assert normalize(normalize(text)) == normalize(text)
+
+
+PROPERTY = settings(
+    max_examples=100, deadline=None,
+    # 合成のリポジトリと作業場所は、例ごとに上書きするので、使い回してよい。
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+
+
+@PROPERTY
+@given(bodies=st.lists(st.lists(LINE, min_size=1, max_size=6), min_size=2, max_size=3),
+       data=st.data())
+def test_supported_range_is_inside_the_chapter_and_holds_every_anchor(ground, workdir, bodies,
+                                                                      data):
+    # 句は、本文のどこかの切れ端か、でたらめな語にする。
+    joined = " ".join(" ".join(body) for body in bodies)
+    piece = st.tuples(st.integers(0, len(joined) - 1), st.integers(1, 20)).map(
+        lambda p: joined[p[0]:p[0] + p[1]])
+    anchor = st.one_of(piece, WORD).filter(
+        lambda a: a.strip() and len(a) <= 40 and len(a.split()) <= 8)
+    claims = [[candidate(*data.draw(st.lists(anchor, min_size=1, max_size=3)))] for _ in bodies]
+
+    result = ground(claims, bodies=bodies)
+
+    assert result.code == 0, result.err
+    lines = workdir.text().split("\n")
+    ranges = {c["chapter"]: c["lines"] for c in workdir.metadata()["chapters"]}
+    for record in workdir.candidates():
+        first, last = ranges[record["chapter"]]
+        chapter_text = normalize("\n".join(lines[first - 1:last]))
+        everywhere = all(normalize(a) in chapter_text for a in record["anchors"])
+        assert (record["verdict"] == "supported") == everywhere, record
+        if everywhere:
+            start, end = record["lines"]
+            assert first <= start <= end <= last
+            held = normalize("\n".join(lines[start - 1:end]))
+            assert all(normalize(a) in held for a in record["anchors"]), record
+            # 最小の範囲なので、どちらの端を1行削っても、句がそろわなくなる。行末ハイフンの
+            # ある章は除く。範囲を切り出すと、章の中では結合されていた行が分かれるためである。
+            hyphenated = any(line.endswith("-") for line in lines[first - 1:last])
+            for shorter in () if hyphenated else (lines[start:end], lines[start - 1:end - 1]):
+                rest = normalize("\n".join(shorter))
+                assert not all(normalize(a) in rest for a in record["anchors"]), record
+
+
+@PROPERTY
+@given(phrase=LINE.filter(lambda s: s.strip(" -") and len(s) <= 40 and len(s.split()) <= 8),
+       before=st.lists(LINE, max_size=4), after=st.lists(LINE, max_size=4),
+       home=st.integers(0, 1))
+def test_a_phrase_planted_in_a_chapter_is_always_supported_there(ground, workdir, phrase, before,
+                                                                 after, home):
+    bodies = [["filler."], ["filler."]]
+    # 前後の行末ハイフンが句と結合しないよう、区切りの行で挟む。
+    bodies[home] = [*before, ".", phrase, ".", *after]
+    claims: list[list[dict]] = [[], []]
+    claims[home] = [candidate(phrase)]
+
+    result = ground(claims, bodies=bodies)
+
+    assert result.code == 0, result.err
+    assert workdir.candidates()[0]["verdict"] == "supported"

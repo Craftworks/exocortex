@@ -46,7 +46,7 @@ def test_claude_missing_without_known_install_suggests_where_to_look(cli, ready_
 
 
 def test_fake_model_replaces_claude(cli, ready_source):
-    model = FakeModel(reply="[]")
+    model = FakeModel()
 
     result = cli("extract", "--mode", "grounded", "synthetic-book", model=model)
 

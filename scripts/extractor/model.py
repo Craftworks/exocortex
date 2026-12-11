@@ -41,4 +41,4 @@ class ClaudeCodeModel:
         raise ExtractError(f"`claude` が PATH に見つからない。{hint}")
 
     def ask(self, prompt: str, *, model_id: str) -> str:
-        raise NotImplementedError("本物の claude -p の呼び出しは、まだ実装していない")
+        raise ExtractError("本物の claude -p の呼び出しは、まだ実装していない")

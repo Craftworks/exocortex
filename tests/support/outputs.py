@@ -24,3 +24,13 @@ class Workdir:
 
     def metadata(self) -> dict:
         return json.loads(self.metadata_file.read_text(encoding="utf-8"))
+
+    @property
+    def candidates_file(self) -> Path:
+        return self.path / "candidates.json"
+
+    def candidates(self) -> list[dict]:
+        return json.loads(self.candidates_file.read_text(encoding="utf-8"))
+
+    def digests(self) -> list[dict]:
+        return json.loads((self.path / "digests.json").read_text(encoding="utf-8"))

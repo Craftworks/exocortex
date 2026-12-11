@@ -6,6 +6,7 @@ import sys
 import pytest
 
 from support.cli import REPO_ROOT, run_main
+from support.fake_model import FakeModel
 from support.outputs import Workdir
 from support.repo import Corpus, KnowledgeRepo, install_executable
 
@@ -77,4 +78,4 @@ def workdir(exocortex_tmp):
 def extract(cli, repo, claude_on_path):
     """採用した出典 synthetic-book を目録に置き、grounded 方式の抽出を呼ぶ関数を返す。"""
     repo.add_catalog("synthetic-book")
-    return lambda: cli("extract", "--mode", "grounded", "synthetic-book")
+    return lambda: cli("extract", "--mode", "grounded", "synthetic-book", model=FakeModel())

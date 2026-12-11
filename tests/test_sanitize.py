@@ -8,6 +8,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from support.epub import Section
+from support.fake_model import FakeModel
 from support.outputs import Workdir
 
 # 除去されるべきコードポイント。実装の一覧を読み込まずに、攻撃の形ごとに代表を挙げる。
@@ -48,7 +49,7 @@ def run(cli, repo, corpus, claude_on_path, exocortex_tmp):
     def call(paragraph: str):
         # 前後の印で、全文テキストの中の段落を取り出す。
         corpus.add_epub("synthetic-book", [Section("Chapter 1", [f"<{paragraph}>"])])
-        result = cli("extract", "--mode", "grounded", "synthetic-book")
+        result = cli("extract", "--mode", "grounded", "synthetic-book", model=FakeModel())
         assert result.code == 0, result.err
         line = next(line for line in workdir.text().split("\n") if line.startswith("<"))
         assert line.endswith(">")
@@ -120,7 +121,7 @@ def test_same_epub_always_gives_the_same_text_hash(cli, repo, corpus, claude_on_
     hashes = []
 
     for _ in range(2):
-        result = cli("extract", "--mode", "grounded", "synthetic-book")
+        result = cli("extract", "--mode", "grounded", "synthetic-book", model=FakeModel())
         assert result.code == 0, result.err
         hashes.append(Workdir(exocortex_tmp).metadata()["text_sha256"])
 
