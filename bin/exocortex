@@ -89,6 +89,7 @@ def main(argv=None, *, repo_root=None, model=None):
                            help="EPUB から、出典 ID の案と corpus に置くコマンドを表示する")
 
     args = parser.parse_args(argv)
+    root = Path(repo_root) if repo_root else REPO_ROOT
 
     unmet = unmet_requirements()
     if unmet:
@@ -107,15 +108,13 @@ def main(argv=None, *, repo_root=None, model=None):
     from show import run_show
 
     if args.command == "extract":
-        return run_extract(args.mode, args.source_id,
-                           repo_root=Path(repo_root) if repo_root else REPO_ROOT, model=model)
+        return run_extract(args.mode, args.source_id, repo_root=root, model=model)
     if args.command == "show":
         return run_show(args.target)
     if args.command == "check":
-        return run_check(repo_root=Path(repo_root) if repo_root else REPO_ROOT)
+        return run_check(repo_root=root)
     if args.command == "catalog":
-        return run_suggest_id(args.suggest_id,
-                              repo_root=Path(repo_root) if repo_root else REPO_ROOT)
+        return run_suggest_id(args.suggest_id, repo_root=root)
     return 2
 
 

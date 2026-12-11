@@ -59,6 +59,12 @@ def test_shows_metadata_suggestion_and_cp_command_without_touching_files(
     ("Synthetic Book - Third Edition", "synthetic-book-3e"),
     ("Synthetic Book 11th ed.", "synthetic-book-11e"),
     ("Synthetic Book, 1st Edition", "synthetic-book"),
+    ("Synthetic Book (20th Anniversary Edition), 2nd Edition", "synthetic-book-2e"),
+    ("Synthetic Book, 2nd ed", "synthetic-book-2e"),
+    ("Synthetic Book, Thirteenth Edition", "synthetic-book-13e"),
+    ("Synthetic Book, 2nd International Edition", "synthetic-book-2e"),
+    ("Synthetic Book, 2E", "synthetic-book-2e"),
+    ("Synthetic Book, 3/e", "synthetic-book-3e"),
     # 冠詞は落とさない
     ("The Pragmatic Programmer", "the-pragmatic-programmer"),
     # アポストロフィは詰める
@@ -83,6 +89,8 @@ def test_suggestion_follows_the_naming_rules(suggest, title, source_id):
     ("Synthetic Book, Revised Edition", True),
     ("Synthetic Book, 1st Edition", False),
     ("Synthetic Book, 2nd Edition", False),
+    ("Synthetic Book, 2E", False),
+    ("Synthetic Book, 3/e", False),
 ])
 def test_tells_when_the_edition_is_unknown(suggest, title, unknown):
     result = suggest(title)

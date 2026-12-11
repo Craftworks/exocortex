@@ -6,10 +6,9 @@ from pathlib import Path
 
 from ebooklib import epub
 
-from extractor.errors import ExtractError
 from extractor.limits import time_limit
 from extractor.sanitize import sanitize_extracted_text
-from extractor.textize import TIME_LIMIT_SECONDS, check_size
+from extractor.textize import TIME_LIMIT_SECONDS, reading_epub
 
 
 @dataclass(frozen=True)
@@ -24,15 +23,8 @@ class Metadata:
 
 def read_metadata(path: Path) -> Metadata:
     """EPUB でないか、読めないか、上限を超えたら ExtractError にする。"""
-    with time_limit(TIME_LIMIT_SECONDS, "EPUB の読み込み"):
-        try:
-            check_size(path, str(path))
-            book = epub.read_epub(str(path))
-        except ExtractError:
-            raise
-        except Exception as e:
-            # 例外のメッセージには原典の中身が混じりうるので、種類だけを出す。
-            raise ExtractError(f"{path} を EPUB として読めない（{type(e).__name__}）") from e
+    with time_limit(TIME_LIMIT_SECONDS, "EPUB の読み込み"), reading_epub(path, str(path)):
+        book = epub.read_epub(str(path))
 
     def values(name: str) -> list[str]:
         cleaned = (

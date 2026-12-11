@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import zipfile
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,17 +43,24 @@ def textize(source: SourceFile) -> Textized:
         return _textize(source)
 
 
-def _textize(source: SourceFile) -> Textized:
+@contextmanager
+def reading_epub(path: Path, label: str):
+    """EPUB を読む処理を囲む。上限を超える原典は読まず、読めない原典は ExtractError にする。"""
     try:
-        check_size(source.path, source.label)
-        raw_text, reading_order_chars = extract_with_ebooklib(str(source.path))
-        images_dropped = count_epub_images(str(source.path))
-        source_sha256 = sha256_file(source)
+        check_size(path, label)
+        yield
     except ExtractError:
         raise
     except Exception as e:
         # 例外のメッセージには原典の中身が混じりうるので、種類だけを出す。
-        raise ExtractError(f"EPUB の原典 {source.label} を読めない（{type(e).__name__}）") from e
+        raise ExtractError(f"EPUB の原典 {label} を読めない（{type(e).__name__}）") from e
+
+
+def _textize(source: SourceFile) -> Textized:
+    with reading_epub(source.path, source.label):
+        raw_text, reading_order_chars = extract_with_ebooklib(str(source.path))
+        images_dropped = count_epub_images(str(source.path))
+        source_sha256 = sha256_file(source)
 
     text, invisible_removed = sanitize_extracted_text(raw_text)
     if not text.strip():

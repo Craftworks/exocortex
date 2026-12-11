@@ -24,7 +24,7 @@ def run_suggest_id(source: str, *, repo_root: Path) -> int:
     # 同じ書籍に2つの出典 ID が付かないように、目録のある書籍には新しい案を出さない。
     cataloged = _cataloged_books(repo_root, title)
     if cataloged:
-        print("書名が目録の版の書名と一致する。新しい案は出さず、目録の出典 ID を使う。")
+        print("書名が目録の版の書名と一致する。新しい案は出さず、目録の出典 ID を使う")
         for source_id, cataloged_title in cataloged:
             print(f"{source_id}（{cataloged_title}）を corpus に置くコマンド:")
             print(f"  {_cp_command(source, source_id)}")

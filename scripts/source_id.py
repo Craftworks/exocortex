@@ -9,8 +9,11 @@ import unicodedata
 from dataclasses import dataclass
 
 _ORDINAL_WORDS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh",
-                  "eighth", "ninth", "tenth", "eleventh", "twelfth")
-_QUALIFIER = r"(?:(?:revised|updated|expanded|anniversary)(?:\s+(?:and|&))?\s+)"
+                  "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth",
+                  "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth",
+                  "nineteenth", "twentieth")
+_QUALIFIER = (r"(?:(?:revised|updated|expanded|anniversary|international|global)"
+              r"(?:\s+(?:and|&))?\s+)")
 # 版の表記。番号を持つのは `2nd Edition` のような表記だけで、`20th Anniversary Edition`
 # や `Revised Edition` は、版の表記だが版は分からない。
 _EDITION = re.compile(
@@ -18,7 +21,9 @@ _EDITION = re.compile(
         (?:(?P<number>\d+)(?:st|nd|rd|th)|(?P<word>{"|".join(_ORDINAL_WORDS)}))
         (?!\s+anniversary)\s+{_QUALIFIER}*
       | (?:\d+(?:st|nd|rd|th)\s+(?=anniversary))?{_QUALIFIER}+
-    )(?:edition\b|ed\.)""",
+    )(?:edition\b|ed\b\.?)
+    # 書名の末尾の `, 2E` や `, 3/e`
+    | ,\s*(?P<short>\d+)\s*/?e\s*$""",
     re.IGNORECASE | re.VERBOSE,
 )
 _APOSTROPHES = frozenset("'’‘ʼ＇")
@@ -31,8 +36,9 @@ class Suggestion:
 
 
 def suggest_id(title: str) -> Suggestion:
-    marker = _EDITION.search(title)
-    edition = _edition_number(marker) if marker else None
+    # `20th Anniversary Edition, 2nd Edition` のように、表記は2つ以上あることがある。
+    numbers = (_edition_number(marker) for marker in _EDITION.finditer(title))
+    edition = next((number for number in numbers if number), None)
     main_title = _EDITION.sub(" ", title).partition(":")[0]
     slug = _slug(main_title)
     if slug and edition and edition >= 2:
@@ -43,7 +49,8 @@ def suggest_id(title: str) -> Suggestion:
 def _edition_number(marker: re.Match) -> int | None:
     if marker["word"]:
         return _ORDINAL_WORDS.index(marker["word"].lower()) + 1
-    return int(marker["number"]) if marker["number"] else None
+    number = marker["number"] or marker["short"]
+    return int(number) if number else None
 
 
 def _slug(title: str) -> str | None:
