@@ -8,7 +8,7 @@ from pathlib import Path
 from extractor.chapters import split_chapters
 from extractor.errors import ExtractError
 from extractor.generate import CANDIDATES_MODEL, build_prompt, parse_output
-from extractor.grounding import Grounder
+from extractor.grounding import VERDICTS, Grounder
 from extractor.model import ClaudeCodeModel
 from extractor.preconditions import check_preconditions
 from extractor.textize import textize
@@ -46,7 +46,8 @@ def _textize_into_workdir(plan, repo_root: Path):
     for name in (CANDIDATES_FILE, DIGESTS_FILE):
         (workdir / name).unlink(missing_ok=True)
     textized = textize(plan.source)
-    split = split_chapters(textized.reading_order(), toc)
+    lines = textized.reading_order()
+    split = split_chapters(lines, toc)
     metadata = textized.metadata | {
         "chapters": [{"chapter": c.ref, "lines": list(c.lines)} for c in split.chapters],
         "unread_chapters": split.unread,
@@ -59,7 +60,7 @@ def _textize_into_workdir(plan, repo_root: Path):
     if not split.chapters:
         # 本文が画像だけの原典などは、テキスト化では止まらない。
         raise ExtractError("目録の目次と照合して、読める章がない")
-    return workdir, textized.reading_order(), split.chapters
+    return workdir, lines, split.chapters
 
 
 def _generate_candidates(model, workdir: Path, lines: list[str], chapters) -> None:
@@ -83,7 +84,7 @@ def _generate_candidates(model, workdir: Path, lines: list[str], chapters) -> No
     _write_json(workdir / CANDIDATES_FILE, candidates)
     _write_json(workdir / DIGESTS_FILE, digests)
     counts = Counter(c["verdict"] for c in candidates)
-    summary = "、".join(f"{v} {counts[v]}" for v in ("supported", "wrong_chapter", "unfound"))
+    summary = "、".join(f"{v} {counts[v]}" for v in VERDICTS)
     print(f"主張候補: {len(candidates)} 件（{summary}）")
 
 

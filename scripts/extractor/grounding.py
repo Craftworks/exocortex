@@ -6,20 +6,19 @@
 from __future__ import annotations
 
 import bisect
-import re
 from dataclasses import dataclass
 
 from extractor.chapters import Chapter
-from extractor.normalize import normalize
+from extractor.normalize import line_break, normalize
 
-# 行の終わりのハイフンと、次の行の先頭が、1つの語に結合される形。
-_ENDS_WITH_HYPHEN = re.compile(r"\w-\Z")
-_STARTS_WITH_WORD = re.compile(r"\w")
+# 照合の結果。
+VERDICTS = ("supported", "wrong_chapter", "unfound")
+SUPPORTED, WRONG_CHAPTER, UNFOUND = VERDICTS
 
 
 @dataclass(frozen=True)
 class Verdict:
-    verdict: str  # supported、wrong_chapter、unfound のどれか
+    verdict: str  # VERDICTS のどれか
     lines: tuple[int, int] | None = None  # supported のときの行範囲。両端を含み、1から数える
     reason: str | None = None  # supported でないときの理由。原典の文は含めない
 
@@ -37,10 +36,8 @@ class _ChapterText:
             line = normalize(lines[number - 1])
             if not line:
                 continue
-            if _ENDS_WITH_HYPHEN.search(self.text) and _STARTS_WITH_WORD.match(line):
-                self.text = self.text[:-1]
-            elif self.text:
-                self.text += " "
+            head, separator = line_break(self.text, line)
+            self.text = head + separator
             self._offsets.append(len(self.text))
             self._numbers.append(number)
             self.text += line
@@ -67,7 +64,7 @@ class Grounder:
         phrases = [normalize(anchor) for anchor in anchors]
         found = [self._chapters[ref].occurrences(phrase) for phrase in phrases]
         if all(found):
-            return Verdict("supported", lines=_smallest_range(found))
+            return Verdict(SUPPORTED, lines=_smallest_range(found))
 
         elsewhere: list[str] = []
         for index, (phrase, here) in enumerate(zip(phrases, found), 1):
@@ -75,10 +72,10 @@ class Grounder:
                 continue
             others = [r for r, text in self._chapters.items() if r != ref and phrase in text.text]
             if not others:
-                return Verdict("unfound", reason=f"anchors の {index} 番目が、どの章にもない")
+                return Verdict(UNFOUND, reason=f"anchors の {index} 番目が、どの章にもない")
             elsewhere.extend(r for r in others if r not in elsewhere)
         return Verdict(
-            "wrong_chapter",
+            WRONG_CHAPTER,
             reason=f"章 {ref} にない句が、章 {'、'.join(elsewhere)} にある",
         )
 

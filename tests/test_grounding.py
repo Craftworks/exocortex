@@ -4,10 +4,10 @@ from __future__ import annotations
 import json
 
 import pytest
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
-from extractor.normalize import normalize
+from extractor.normalize import line_break, normalize
 from support.epub import Section
 from support.fake_model import FakeModel, candidate, reply_json
 
@@ -102,6 +102,10 @@ def test_range_is_the_narrowest_one_when_anchors_repeat(ground, workdir):
     (["A coun- ter example."], "counter", 1),
     (["Deep   modules hide", "detail."], "Deep modules hide detail", 2),  # 空白
     (["A well-known rule."], "well-known", 1),  # 空白のないハイフンは残す
+    (["A well\u2010known rule."], "well-known", 1),  # ハイフンの字形
+    (["A coun\u2010", "ter example."], "counter", 2),
+    (["設計の", "原則を守る。"], "設計の原則", 2),  # 日本語は、行の切れ目に空白を入れない
+    (["設計の 原則を守る。"], "設計の原則", 1),
 ])
 def test_typography_does_not_reject_a_real_phrase(ground, workdir, body, anchor, spanned):
     result = ground([[candidate(anchor)]], bodies=[body])
@@ -168,6 +172,7 @@ def test_digests_are_kept_per_chapter(cli, repo, corpus, claude_on_path, workdir
     ["あ" * 41],
     ["one two three four five six seven eight nine"],
     ["x" * 41],  # 英語でも、空白のない長い文字列は句ではない
+    ["one\u2014two three\u2013four five six seven eight nine"],  # ダッシュは語を区切る
     [""],
     ["  "],
 ])
@@ -257,6 +262,17 @@ def test_normalizing_twice_changes_nothing(text):
     assert normalize(normalize(text)) == normalize(text)
 
 
+@settings(max_examples=500, deadline=None)
+@given(lines=st.lists(st.one_of(LINE, st.text(max_size=6)), max_size=6))
+def test_joining_line_by_line_matches_normalizing_at_once(lines):
+    joined = ""
+    for line in filter(None, map(normalize, lines)):
+        head, separator = line_break(joined, line)
+        joined = head + separator + line
+
+    assert joined == normalize("\n".join(lines))
+
+
 PROPERTY = settings(
     max_examples=100, deadline=None,
     # 合成のリポジトリと作業場所は、例ごとに上書きするので、使い回してよい。
@@ -301,14 +317,21 @@ def test_supported_range_is_inside_the_chapter_and_holds_every_anchor(ground, wo
 
 
 @PROPERTY
-@given(phrase=LINE.filter(lambda s: s.strip(" -") and len(s) <= 40 and len(s.split()) <= 8),
+@given(words=st.lists(st.sampled_from(["alpha", "beta", "it’s", "ß", "設計", "の", "原則", "12"]),
+                      min_size=1, max_size=8),
        before=st.lists(LINE, max_size=4), after=st.lists(LINE, max_size=4),
-       home=st.integers(0, 1))
-def test_a_phrase_planted_in_a_chapter_is_always_supported_there(ground, workdir, phrase, before,
-                                                                 after, home):
+       home=st.integers(0, 1), data=st.data())
+def test_a_phrase_planted_in_a_chapter_is_always_supported_there(ground, workdir, words, before,
+                                                                 after, home, data):
+    phrase = " ".join(words)
+    assume(len(phrase) <= 40)
+    # 句は、語の切れ目で何行かに折り返して埋め込む。
+    wrapped = words[0]
+    for word in words[1:]:
+        wrapped += data.draw(st.sampled_from([" ", "\n"])) + word
     bodies = [["filler."], ["filler."]]
     # 前後の行末ハイフンが句と結合しないよう、区切りの行で挟む。
-    bodies[home] = [*before, ".", phrase, ".", *after]
+    bodies[home] = [*before, ".", *wrapped.split("\n"), ".", *after]
     claims: list[list[dict]] = [[], []]
     claims[home] = [candidate(phrase)]
 

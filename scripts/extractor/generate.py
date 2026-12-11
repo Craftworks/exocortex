@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import re
 import unicodedata
 from dataclasses import dataclass
 
@@ -22,6 +23,8 @@ CANDIDATES_MODEL = "claude-sonnet-5-5"
 MAX_ANCHORS = 3
 MAX_ANCHOR_CHARS = 40
 MAX_ANCHOR_WORDS = 8
+# 英語の語の区切り。ダッシュ（U+2013、U+2014）でつないだ語は、別の語に数える。
+_WORD_BREAK = re.compile(r"[\s\u2013\u2014]+")
 
 # 項目ごとの長さの上限。原典の長い引用が出力に入り込まないようにする。
 MAX_CLAIM_CHARS = 400
@@ -56,7 +59,11 @@ OUTPUT_SCHEMA = {
                         "type": "array",
                         "minItems": 1,
                         "maxItems": MAX_ANCHORS,
-                        "items": {"type": "string"},
+                        "items": {
+                            "type": "string",
+                            # 英語の句が取りうる最も長い形。細かい上限は説明のとおり
+                            "maxLength": MAX_ANCHOR_WORDS * (MAX_ANCHOR_CHARS + 1) - 1,
+                        },
                         "description": (
                             "本文にそのまま現れる、固有名詞・用語・数を含む短い句。"
                             f"1つは{MAX_ANCHOR_CHARS}文字以内、英語は{MAX_ANCHOR_WORDS}語以内"
@@ -160,7 +167,7 @@ def _anchor(value, where: str) -> str:
         too_long = len(anchor) > MAX_ANCHOR_CHARS
     else:
         # 英語は語数で数える。空白のない長い文字列は、1語とは数えられない。
-        words = anchor.split()
+        words = _WORD_BREAK.split(anchor)
         too_long = len(words) > MAX_ANCHOR_WORDS or any(len(w) > MAX_ANCHOR_CHARS for w in words)
     if too_long:
         raise ExtractError(
