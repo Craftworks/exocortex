@@ -11,8 +11,8 @@ from hypothesis import strategies as st
 
 from extractor.identify import drop_duplicates
 from support.epub import Section
-from support.fake_model import (FakeModel, candidate, evidence_of, handed_lines, judged_items,
-                                reply_json, stage_of)
+from support.fake_model import (FakeModel, candidate, evidence_of, handed_lines, instruction_of,
+                                judged_items, reply_json, stage_of)
 
 SONNET = "claude-sonnet-5-5"
 OPUS = "claude-opus-5-5"
@@ -204,7 +204,7 @@ def test_the_judge_gets_the_output_shape_only_as_an_argument(screen):
     for call in judging:
         assert call.schema["required"] == ["judgments"]
         # 項目の名前が引用符つきで現れるのは、末尾のデータだけである。
-        instruction = call.prompt.rpartition("\n\n")[0]
+        instruction = instruction_of(call.prompt)
         for field in ("judgments", "properties", "reason"):
             assert f'"{field}"' not in instruction
 

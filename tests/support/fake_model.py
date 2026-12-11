@@ -57,6 +57,11 @@ def _judged_data(prompt: str) -> dict | None:
     return json.loads(data)
 
 
+def instruction_of(prompt: str) -> str:
+    """判定の呼び出しの、データより前の指示の文。"""
+    return prompt.rpartition("\n\n")[0]
+
+
 def pass_all(stage: str, item: dict) -> bool:
     return True
 
@@ -64,7 +69,7 @@ def pass_all(stage: str, item: dict) -> bool:
 def stage_of(prompt: str) -> str:
     """判定の呼び出しが、どちらの判定か。"""
     stages = [s for s, word in (("actionability", "実行可能性"), ("usefulness", "有用性"))
-              if word in prompt.rpartition("\n\n")[0]]
+              if word in instruction_of(prompt)]
     [stage] = stages
     return stage
 
