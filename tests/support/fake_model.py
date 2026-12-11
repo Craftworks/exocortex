@@ -27,12 +27,29 @@ def candidate(*anchors: str, slug: str = "a-slug", claim: str | None = None,
 
 
 def judged_items(prompt: str) -> list[dict] | None:
-    """判定の呼び出しなら、渡された候補の一覧を返す。候補抽出の呼び出しなら None。
+    """判定の呼び出しなら、渡された候補の一覧を返す。候補抽出の呼び出しなら None。"""
+    data = _judged_data(prompt)
+    return None if data is None else data["candidates"]
 
-    判定の呼び出しは、出力の形に "judgments" を持ち、最後の段落が候補の JSON である。
-    """
+
+def evidence_of(prompt: str) -> list[list[str]]:
+    """判定の呼び出しの候補ごとに、evidence が指す本文の行を返す。"""
+    data = _judged_data(prompt)
+    assert data is not None
+    return [[data["lines"][str(n)] for n in item["evidence"]] for item in data["candidates"]]
+
+
+def handed_lines(prompt: str) -> list[str]:
+    """判定の呼び出しに渡した本文の行を、渡した順に返す。"""
+    data = _judged_data(prompt)
+    assert data is not None
+    return list(data["lines"].values())
+
+
+def _judged_data(prompt: str) -> dict | None:
+    """判定の呼び出しは、出力の形に "judgments" を持ち、最後の段落がデータの JSON である。"""
     shape, _, data = prompt.rpartition("\n\n")
-    if '"judgments"' not in shape or not data.startswith('[{"number"'):
+    if '"judgments"' not in shape or not data.startswith('{"lines"'):
         return None
     return json.loads(data)
 

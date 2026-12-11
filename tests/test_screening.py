@@ -11,7 +11,8 @@ from hypothesis import strategies as st
 
 from extractor.identify import drop_duplicates
 from support.epub import Section
-from support.fake_model import FakeModel, candidate, judged_items, reply_json, stage_of
+from support.fake_model import (FakeModel, candidate, evidence_of, handed_lines, judged_items,
+                                reply_json, stage_of)
 
 SONNET = "claude-sonnet-5-5"
 OPUS = "claude-opus-5-5"
@@ -202,7 +203,20 @@ def test_the_judge_reads_only_the_lines_around_the_evidence(screen):
     for call in model.calls[1:]:
         [item] = judged_items(call.prompt) or []
         assert set(item) == {"number", "claim", "evidence"}
-        assert item["evidence"].split("\n") == body[7:12]
+        assert handed_lines(call.prompt) == body[7:12]
+        assert evidence_of(call.prompt) == [body[7:12]]
+
+
+def test_a_line_shared_by_candidates_is_handed_over_once(screen):
+    body = [f"line {n}." for n in range(1, 21)]
+
+    result, model = screen(
+        [[candidate("line 9", slug="later"), candidate("line 7", slug="earlier")]], bodies=[body])
+
+    assert result.code == 0, result.err
+    for call in model.calls[1:]:
+        assert handed_lines(call.prompt) == body[4:11]
+        assert evidence_of(call.prompt) == [body[6:11], body[4:9]]
 
 
 def test_anchors_far_apart_do_not_hand_over_what_lies_between(screen):
@@ -211,17 +225,21 @@ def test_anchors_far_apart_do_not_hand_over_what_lies_between(screen):
     result, model = screen([[candidate("line 18", "line 3")]], bodies=[body])
 
     assert result.code == 0, result.err
-    [item] = judged_items(model.calls[1].prompt) or []
-    assert item["evidence"].split("\n") == [*body[0:5], "…", *body[15:20]]
+    prompt = model.calls[1].prompt
+    assert handed_lines(prompt) == evidence_of(prompt)[0] == [*body[0:5], *body[15:20]]
+    # 省いた所は、行番号が飛ぶことで分かる。
+    [item] = judged_items(prompt) or []
+    numbers = item["evidence"]
+    assert [b - a for a, b in zip(numbers, numbers[1:])] == [1, 1, 1, 1, 11, 1, 1, 1, 1]
 
 
 def test_the_evidence_does_not_leave_the_chapter(screen):
     result, model = screen([[candidate("gamma")], [candidate("delta", slug="d")]])
 
     assert result.code == 0, result.err
-    first, second = [(judged_items(c.prompt) or [])[0]["evidence"] for c in model.calls[2:4]]
-    assert first.endswith("gamma third.") and "delta" not in first
-    assert second.startswith("Chapter 2") and "gamma" not in second
+    first, second = [handed_lines(c.prompt) for c in model.calls[2:4]]
+    assert first[-1] == "gamma third." and not any("delta" in line for line in first)
+    assert second[0] == "Chapter 2" and not any("gamma" in line for line in second)
 
 
 def _judgments(*items) -> str:
