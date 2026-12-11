@@ -71,6 +71,17 @@ def test_duplicates_are_removed_before_any_judgement(screen, workdir):
     assert [claims for _, _, claims in judged(model)] == [["Keep It Deep."]] * 2
 
 
+@pytest.mark.parametrize("mark", ["low_confidence", "conflict"])
+def test_a_mark_on_a_removed_duplicate_stays_with_the_kept_one(screen, workdir, mark):
+    result, model = screen([[
+        candidate("alpha", slug="one", claim="同じ主張。"),
+        candidate("beta", slug="two", claim="同じ主張。", **{mark: True}),
+    ]])
+
+    assert result.code == 0, result.err
+    assert judged(model)[0] == ("actionability", OPUS, ["同じ主張。"])
+
+
 def test_claims_that_differ_in_meaning_are_not_duplicates(screen, workdir):
     result, _ = screen([[
         candidate("alpha", slug="do", claim="上限を置く。"),
@@ -158,6 +169,16 @@ def test_marked_candidates_are_judged_by_the_upper_model(screen, workdir, mark):
     }
 
 
+def test_the_upper_model_can_reject_a_marked_candidate(screen, workdir):
+    result, model = screen(
+        [[candidate("alpha", slug="marked", conflict=True), candidate("beta", slug="plain")]],
+        judge=lambda stage, item: "marked" not in item["claim"])
+
+    assert result.code == 0, result.err
+    assert claim_ids(workdir) == ["synthetic-book#plain"]
+    assert dropped(workdir) == [("1", "marked", "actionability")]
+
+
 @pytest.mark.parametrize("claims, passes, models", [
     ([], True, {"candidates": SONNET}),
     ([candidate("no such phrase")], True, {"candidates": SONNET}),
@@ -182,6 +203,16 @@ def test_the_judge_reads_only_the_lines_around_the_evidence(screen):
         [item] = judged_items(call.prompt) or []
         assert set(item) == {"number", "claim", "evidence"}
         assert item["evidence"].split("\n") == body[7:12]
+
+
+def test_anchors_far_apart_do_not_hand_over_what_lies_between(screen):
+    body = [f"line {n}." for n in range(1, 21)]
+
+    result, model = screen([[candidate("line 18", "line 3")]], bodies=[body])
+
+    assert result.code == 0, result.err
+    [item] = judged_items(model.calls[1].prompt) or []
+    assert item["evidence"].split("\n") == [*body[0:5], "…", *body[15:20]]
 
 
 def test_the_evidence_does_not_leave_the_chapter(screen):

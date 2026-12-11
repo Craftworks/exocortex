@@ -37,10 +37,10 @@ def run_extract(mode, source_id, *, repo_root: Path, model=None):
         workdir, textized, split = _textize_into_workdir(plan, repo_root)
         lines = textized.reading_order()
         candidates = _generate_candidates(model, workdir, lines, split.chapters)
-        passed, dropped, models = _sift(model, candidates, split.chapters, lines)
+        passed, models = _sift(model, candidates, split.chapters, lines)
         provenance = _provenance(plan, repo_root, commit, textized, split, models)
         _write_drafts(workdir, provenance, split.chapters, passed)
-        _write_dropped(workdir, candidates, dropped)
+        _write_dropped(workdir, candidates)
     except ExtractError as e:
         print(f"exocortex extract: エラー: {e}", file=sys.stderr)
         return 1
@@ -101,18 +101,27 @@ def _generate_candidates(model, workdir: Path, lines: list[str], chapters) -> li
 def _sift(model, candidates: list[dict], chapters, lines: list[str]):
     """照合、重複の除去、スラッグの確認、ふるい分けの順に落とす。
 
-    (通った候補, 落とした候補の {id: (工程, 理由)}, 判定に使ったモデル) を返す。
+    落とした候補には、dropped（落ちた工程）と reason（理由）を書き足す。
+    (通った候補, 判定に使ったモデル) を返す。
     """
-    dropped = {
-        id(c): ("grounding", c["reason"]) for c in candidates if c["verdict"] != SUPPORTED
-    }
-    remaining = [c for c in candidates if c["verdict"] == SUPPORTED]
+    remaining = []
+    for candidate in candidates:
+        if candidate["verdict"] == SUPPORTED:
+            remaining.append(candidate)
+        else:
+            _drop(candidate, "grounding", candidate["reason"])
     for stage, check in (("duplicate", drop_duplicates), ("slug", check_slugs)):
         remaining, rejected = check(remaining)
-        dropped.update({id(c): (stage, reason) for c, reason in rejected})
+        for candidate, reason in rejected:
+            _drop(candidate, stage, reason)
     passed, rejected_by_model, models = screen(model, remaining, chapters, lines)
-    dropped.update({id(c): (stage, reason) for c, stage, reason in rejected_by_model})
-    return passed, dropped, models
+    for candidate, stage, reason in rejected_by_model:
+        _drop(candidate, stage, reason)
+    return passed, models
+
+
+def _drop(candidate: dict, stage: str, reason: str) -> None:
+    candidate.update(dropped=stage, reason=reason)
 
 
 def _provenance(plan, repo_root: Path, commit: str, textized, split, models: dict) -> dict:
@@ -143,13 +152,9 @@ def _write_drafts(workdir: Path, provenance: dict, chapters, passed: list[dict])
     print(f"主張ファイルと citations の案: {workdir}（{len(claims)} 件）")
 
 
-def _write_dropped(workdir: Path, candidates: list[dict], dropped: dict) -> None:
+def _write_dropped(workdir: Path, candidates: list[dict]) -> None:
     """主張にしなかった候補を、落ちた工程と理由を付けて、候補ファイルに章の順で書く。"""
-    records = []
-    for candidate in candidates:
-        if id(candidate) in dropped:
-            stage, reason = dropped[id(candidate)]
-            records.append(candidate | {"dropped": stage, "reason": reason})
+    records = [c for c in candidates if "dropped" in c]
     _write_json(workdir / CANDIDATES_FILE, records)
     counts = Counter(r["dropped"] for r in records)
     summary = "、".join(f"{stage} {n}" for stage, n in counts.items()) or "なし"

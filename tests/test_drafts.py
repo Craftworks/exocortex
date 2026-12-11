@@ -61,10 +61,11 @@ def test_claims_draft_holds_supported_candidates_only(draft, workdir):
     [record] = workdir.candidates()
     assert (record["slug"], record["dropped"]) == ("ghost", "grounding")
     _, claims = workdir.claims_draft()
+    line = workdir.text().split("\n").index("Deep modules hide detail.") + 1
     assert claims == [(
         "synthetic-book#deep",
         {"id": "synthetic-book#deep", "status": "adopted",
-         "anchors": ["Deep modules"], "lines": claims[0][1]["lines"]},
+         "anchors": ["Deep modules"], "lines": [line, line]},
         "モジュールは深くする。",
     )]
 
@@ -271,9 +272,16 @@ def test_drafts_read_back_as_written_and_citations_hold_no_body(draft, workdir, 
     provenance, claims = workdir.claims_draft()
     assert provenance["text_sha256"] == workdir.metadata()["text_sha256"]
     assert provenance["unread_chapters"] == []
-    # 行範囲の正しさは、接地検証のテストで確かめる。
-    assert [(claim_id, block | {"lines": None}, text) for claim_id, block, text in claims] == [
-        (claim_id, {"id": claim_id, "status": "adopted", "anchors": anchors, "lines": None}, text)
+    # 埋め込んだ句は1行に1つなので、行範囲は句の行の最初と最後になる。
+    full_text = workdir.text().split("\n")
+
+    def span(anchors):
+        numbers = [full_text.index(anchor) + 1 for anchor in anchors]
+        return [min(numbers), max(numbers)]
+
+    assert claims == [
+        (claim_id, {"id": claim_id, "status": "adopted", "anchors": anchors,
+                    "lines": span(anchors)}, text)
         for claim_id, anchors, text in expected
     ]
     assert workdir.citations_draft() == [[claim_id, "1", "—"] for claim_id, _, _ in expected]

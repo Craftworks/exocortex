@@ -22,6 +22,8 @@ class Verdict:
     verdict: str  # VERDICTS のどれか
     lines: tuple[int, int] | None = None  # supported のときの行範囲。両端を含み、1から数える
     reason: str | None = None  # supported でないときの理由。原典の文は含めない
+    # supported のときに、lines を決めた句ごとの行範囲
+    spans: tuple[tuple[int, int], ...] = ()
 
 
 class _ChapterText:
@@ -68,7 +70,8 @@ class Grounder:
         phrases = [normalize(anchor) for anchor in anchors]
         found = [self._chapters[ref].occurrences(phrase) for phrase in phrases]
         if all(found):
-            return Verdict(SUPPORTED, lines=_smallest_range(found))
+            lines, spans = _smallest_range(found)
+            return Verdict(SUPPORTED, lines=lines, spans=spans)
 
         elsewhere: list[str] = []
         for index, (phrase, here) in enumerate(zip(phrases, found), 1):
@@ -85,21 +88,24 @@ class Grounder:
         )
 
 
-def _smallest_range(found: list[list[tuple[int, int]]]) -> tuple[int, int]:
-    """句ごとの出現を1つ以上含む行範囲のうち、行数が最も少ないもの。同じなら前のもの。"""
-    best: tuple[int, int] | None = None
+def _smallest_range(found: list[list[tuple[int, int]]]):
+    """句ごとの出現を1つ以上含む行範囲のうち、行数が最も少ないもの。同じなら前のもの。
+
+    (行範囲, その範囲を決めた句ごとの出現) を返す。
+    """
+    best: tuple[tuple[int, int], tuple[tuple[int, int], ...]] | None = None
     for start in sorted({first for places in found for first, _ in places}):
-        ends = []
+        chosen = []
         for places in found:
             # places は最初の行の順に並び、最後の行も同じ順に増える。
             at = bisect.bisect_left(places, (start, 0))
             if at == len(places):
                 break  # これより後ろから始まる範囲には、この句がない
-            ends.append(places[at][1])
-        if len(ends) < len(found):
+            chosen.append(places[at])
+        if len(chosen) < len(found):
             break
-        end = max(ends)
-        if best is None or end - start < best[1] - best[0]:
-            best = (start, end)
+        end = max(last for _, last in chosen)
+        if best is None or end - start < best[0][1] - best[0][0]:
+            best = ((start, end), tuple(chosen))
     assert best is not None
     return best

@@ -1,7 +1,7 @@
 """ふるい分け。実行可能性の判定、有用性の判定の順に、モデルに判定させる。
 
 判定の呼び出しは、工程、章、モデルごとに1回の新しいセッションである。渡すのは、
-出力の形、判定の基準、候補の主張の文と根拠の行の前後だけで、章の全体は渡さない。
+出力の形、判定の基準、候補の主張の文と、句が見つかった行の前後だけで、章の全体は渡さない。
 確信度の低い候補と、ほかの考えと対立する候補は、工程によらず上のモデルに回す。
 """
 from __future__ import annotations
@@ -11,6 +11,8 @@ from itertools import groupby
 
 from extractor.chapters import Chapter
 from extractor.errors import ExtractError
+from extractor.grounding import Grounder
+from extractor.identify import MARKS
 from extractor.output_shape import boolean, fields, load_json, one_line_string
 
 ACTIONABILITY = "actionability"
@@ -21,8 +23,9 @@ ESCALATION = "escalation"
 STAGE_MODELS = {ACTIONABILITY: "claude-sonnet-5-5", USEFULNESS: "claude-opus-5-5"}
 ESCALATION_MODEL = "claude-opus-5-5"
 
-# 根拠の行の前後に、何行を添えるか。
+# 句が見つかった行の前後に、何行を添えるか。離れた箇所の間は、省略の行にする。
 EVIDENCE_CONTEXT = 2
+EVIDENCE_GAP = "…"
 MAX_REASON_CHARS = 100
 
 _CRITERIA = {
@@ -31,7 +34,8 @@ _CRITERIA = {
         "決められれば pass を true にする。心構えや感想にとどまるものは false にする。"
     ),
     USEFULNESS: (
-        "ソフトウェア開発の作業（仕様策定、設計、実装、テスト、レビュー、リファクタリング）への"
+        "ソフトウェア開発の作業（仕様策定、詳細設計、タスク分解、実装、テスト、コードレビュー、"
+        "リファクタリング）への"
         "有用性を判定する。この主張があると作業の判断が変わるなら pass を true にする。"
         "指示がなくても当然そうするものは false にする。"
     ),
@@ -67,9 +71,16 @@ _OUTPUT_SCHEMA = {
 def screen(model, candidates: list[dict], chapters: list[Chapter], lines: list[str]):
     """candidates を判定し、(通った候補, 落とした (候補, 工程, 理由), 使った工程のモデル) を返す。
 
-    candidates は章の順に並び、chapter、claim、lines、low_confidence、conflict を持つ。
+    candidates は章の順に並び、chapter、claim、anchors、low_confidence、conflict を持つ。
+    どれも接地検証で supported になったものである。
     """
     chapter_lines = {c.ref: c.lines for c in chapters}
+    grounder = Grounder(chapters, lines)
+
+    def evidence(candidate: dict) -> str:
+        ref = candidate["chapter"]
+        spans = grounder.verify(ref, candidate["anchors"]).spans
+        return _excerpt(spans, chapter_lines[ref], lines)
     dropped: list[tuple[dict, str, str]] = []
     used: dict[str, str] = {}
     for stage, stage_model in STAGE_MODELS.items():
@@ -79,7 +90,7 @@ def screen(model, candidates: list[dict], chapters: list[Chapter], lines: list[s
             judged: dict[int, tuple[bool, str]] = {}
             for step, model_id, batch in _route(stage, stage_model, in_chapter):
                 used[step] = model_id
-                prompt = _build_prompt(stage, batch, chapter_lines[ref], lines)
+                prompt = _build_prompt(stage, [(c["claim"], evidence(c)) for c in batch])
                 reply = model.ask(prompt, model_id=model_id)
                 where = f"章 {ref} の判定（{stage}）の出力"
                 judged.update(zip(map(id, batch), _parse(reply, len(batch), where)))
@@ -99,20 +110,32 @@ def _route(stage: str, stage_model: str, candidates: list[dict]):
     # 工程のモデルがすでに上のモデルなら、分けて呼ばない。
     if stage_model == ESCALATION_MODEL:
         return [(stage, stage_model, candidates)]
-    marked = [c for c in candidates if c["low_confidence"] or c["conflict"]]
-    plain = [c for c in candidates if not (c["low_confidence"] or c["conflict"])]
+    marked: list[dict] = []
+    plain: list[dict] = []
+    for candidate in candidates:
+        (marked if any(candidate[mark] for mark in MARKS) else plain).append(candidate)
     routes = [(stage, stage_model, plain), (ESCALATION, ESCALATION_MODEL, marked)]
     return [route for route in routes if route[2]]
 
 
-def _build_prompt(stage: str, batch: list[dict], chapter: tuple[int, int],
-                  lines: list[str]) -> str:
-    items = []
-    for number, candidate in enumerate(batch, 1):
-        first = max(candidate["lines"][0] - EVIDENCE_CONTEXT, chapter[0])
-        last = min(candidate["lines"][1] + EVIDENCE_CONTEXT, chapter[1])
-        items.append({"number": number, "claim": candidate["claim"],
-                      "evidence": "\n".join(lines[first - 1:last])})
+def _excerpt(spans: tuple[tuple[int, int], ...], chapter: tuple[int, int],
+             lines: list[str]) -> str:
+    """spans の前後の行。章の外には出ない。重なるか隣り合う箇所は1つにする。"""
+    windows: list[list[int]] = []
+    for first, last in sorted(spans):
+        first = max(first - EVIDENCE_CONTEXT, chapter[0])
+        last = min(last + EVIDENCE_CONTEXT, chapter[1])
+        if windows and first <= windows[-1][1] + 1:
+            windows[-1][1] = max(windows[-1][1], last)
+        else:
+            windows.append([first, last])
+    return f"\n{EVIDENCE_GAP}\n".join("\n".join(lines[a - 1:b]) for a, b in windows)
+
+
+def _build_prompt(stage: str, candidates: list[tuple[str, str]]) -> str:
+    """candidates は (主張の文, 根拠の前後) の一覧。"""
+    items = [{"number": number, "claim": claim, "evidence": evidence}
+             for number, (claim, evidence) in enumerate(candidates, 1)]
     return (
         "次の JSON Schema に沿う JSON だけを出力する。\n\n"
         + json.dumps(_OUTPUT_SCHEMA, ensure_ascii=False, indent=2)
