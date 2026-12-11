@@ -30,15 +30,12 @@ def fields(value, names: tuple[str, ...], where: str) -> list:
     return [value[name] for name in names]
 
 
-def string(value, max_chars: int, where: str) -> str:
-    text = _text(value, where)
+def one_line_string(value, max_chars: int, where: str) -> str:
+    """1行にまとめて、長さの上限を確かめる。"""
+    text = one_line(value, where)
     if len(text) > max_chars:
         raise BadOutput(f"{where}が、上限の{max_chars}文字を超えた")
     return text
-
-
-def one_line_string(value, max_chars: int, where: str) -> str:
-    return string(one_line(value, where), max_chars, where)
 
 
 def one_line(value, where: str) -> str:

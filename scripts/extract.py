@@ -97,13 +97,13 @@ def _generate_candidates(replies, lines: list[str], chapters):
     grounder = Grounder(chapters, lines)
     candidates: list[dict] = []
     unreadable = []
-    outputs = replies.gather(
+    claims_by_chapter = replies.gather(
         [partial(_ask_chapter, replies, lines, chapter) for chapter in chapters])
-    for chapter, output in zip(chapters, outputs):
-        if output is None:
+    for chapter, claims in zip(chapters, claims_by_chapter):
+        if claims is None:
             unreadable.append(chapter.ref)
             continue
-        for candidate in output:
+        for candidate in claims:
             record = {"chapter": chapter.ref} | asdict(candidate)
             candidates.append(record)
             if not candidate.anchors:
