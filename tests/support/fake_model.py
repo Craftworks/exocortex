@@ -71,7 +71,7 @@ class FakeModel:
     def check_available(self) -> None:
         return None
 
-    def ask(self, prompt: str, *, model_id: str) -> str:
+    def ask(self, prompt: str, *, model_id: str, schema: dict) -> str:
         self.calls.append(Call(prompt=prompt, model_id=model_id))
         items = judged_items(prompt)
         if items is not None:

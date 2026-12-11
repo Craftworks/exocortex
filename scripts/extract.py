@@ -7,8 +7,8 @@ from pathlib import Path
 
 from extractor.chapters import split_chapters
 from extractor.drafts import NO_SECTIONS, UNCONFIRMED, Claim, render_citations, render_claims
-from extractor.errors import ExtractError
-from extractor.generate import CANDIDATES_MODEL, build_prompt, parse_output
+from extractor.errors import BadOutput, ExtractError
+from extractor.generate import CANDIDATES_MODEL, OUTPUT_SCHEMA, build_prompt, parse_output
 from extractor.grounding import SUPPORTED, VERDICTS, Grounder
 from extractor.identify import check_slugs, drop_duplicates
 from extractor.model import ClaudeCodeModel
@@ -34,9 +34,10 @@ def run_extract(mode, source_id, *, repo_root: Path, model=None):
         commit = framework_commit(repo_root)
         workdir, textized, split = _textize_into_workdir(plan, repo_root)
         lines = textized.reading_order()
-        candidates = _generate_candidates(model, workdir, lines, split.chapters)
+        candidates, unreadable = _generate_candidates(model, workdir, lines, split.chapters)
         passed, models = _sift(model, candidates, split.chapters, lines)
-        provenance = _provenance(plan, repo_root, commit, textized, split, models)
+        unread = split.unread + unreadable
+        provenance = _provenance(plan, repo_root, commit, textized, unread, models)
         _write_drafts(workdir, provenance, split.chapters, passed)
         _write_dropped(workdir, candidates)
     except ExtractError as e:
@@ -71,15 +72,25 @@ def _textize_into_workdir(plan, repo_root: Path):
     return workdir, textized, split
 
 
-def _generate_candidates(model, workdir: Path, lines: list[str], chapters) -> list[dict]:
-    """章ごとに候補を作り、接地検証の結果を付ける。ダイジェストは作業場所に書く。"""
+def _generate_candidates(model, workdir: Path, lines: list[str], chapters):
+    """章ごとに候補を作り、接地検証の結果を付ける。ダイジェストは作業場所に書く。
+
+    (候補, 出力が形に合わず読めなかった章) を返す。
+    """
     grounder = Grounder(chapters, lines)
     candidates: list[dict] = []
     digests = []
+    unreadable = []
     for chapter in chapters:
         first, last = chapter.lines
         prompt = build_prompt("\n".join(lines[first - 1:last]))
-        output = parse_output(model.ask(prompt, model_id=CANDIDATES_MODEL), chapter.ref)
+        try:
+            reply = model.ask(prompt, model_id=CANDIDATES_MODEL, schema=OUTPUT_SCHEMA)
+            output = parse_output(reply, chapter.ref)
+        except BadOutput as e:
+            print(f"章 {chapter.ref} を読めなかった: {e}", file=sys.stderr)
+            unreadable.append(chapter.ref)
+            continue
         digests.append({"chapter": chapter.ref} | output.digest)
         for candidate in output.claims:
             result = grounder.verify(chapter.ref, candidate.anchors)
@@ -89,11 +100,13 @@ def _generate_candidates(model, workdir: Path, lines: list[str], chapters) -> li
             if result.reason:
                 record["reason"] = result.reason
             candidates.append(record)
+    if len(unreadable) == len(chapters):
+        raise ExtractError("どの章も、モデルの出力が出力の形に合わなかった")
     _write_json(workdir / DIGESTS_FILE, digests)
     counts = Counter(c["verdict"] for c in candidates)
     summary = "、".join(f"{v} {counts[v]}" for v in VERDICTS)
     print(f"主張候補: {len(candidates)} 件（{summary}）")
-    return candidates
+    return candidates, unreadable
 
 
 def _sift(model, candidates: list[dict], chapters, lines: list[str]):
@@ -122,7 +135,8 @@ def _drop(candidate: dict, stage: str, reason: str) -> None:
     candidate.update(dropped=stage, reason=reason)
 
 
-def _provenance(plan, repo_root: Path, commit: str, textized, split, models: dict) -> dict:
+def _provenance(plan, repo_root: Path, commit: str, textized, unread: list[str],
+                models: dict) -> dict:
     """主張ファイルの案の来歴記録。inputs は、抽出が読んだファイルだけである。"""
     return {
         "id": plan.entry.source_id,
@@ -131,7 +145,7 @@ def _provenance(plan, repo_root: Path, commit: str, textized, split, models: dic
         "framework_commit": commit,
         "source_sha256": textized.metadata["source_sha256"],
         "text_sha256": textized.metadata["text_sha256"],
-        "unread_chapters": split.unread,
+        "unread_chapters": unread,
         "models": {"candidates": CANDIDATES_MODEL} | models,
     }
 

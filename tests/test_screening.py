@@ -248,7 +248,7 @@ def test_a_judgement_not_matching_the_shape_stops_without_drafts(cli, repo, corp
     corpus.add_epub("synthetic-book", [Section("Chapter 1", ["Topic A", "alpha."])])
 
     class Broken(FakeModel):
-        def ask(self, prompt, *, model_id):
+        def ask(self, prompt, *, model_id, schema):
             return reply if judged_items(prompt) else reply_json(candidate("alpha"))
 
     result = cli("extract", "--mode", "grounded", "synthetic-book", model=Broken())

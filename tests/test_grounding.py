@@ -217,13 +217,15 @@ def test_digests_are_kept_per_chapter(cli, repo, corpus, claude_on_path, workdir
     [""],
     ["  "],
 ])
-def test_anchors_over_the_limits_stop_with_error(ground, workdir, anchors):
+def test_anchors_over_the_limits_leave_the_chapter_unread(ground, workdir, anchors):
     result = ground([[candidate("Deep modules")], [candidate(*anchors)]])
 
-    assert result.code != 0
+    assert result.code == 0, result.err
     assert "anchors" in result.err and "章 2" in result.err
     assert not any(len(a.strip()) > 1 and a in result.err for a in anchors)
-    assert not workdir.candidates_file.exists()
+    assert workdir.claims_draft()[0]["unread_chapters"] == ["2"]
+    # 上限を超えた句は、どの記録にも入らない。
+    assert [c["chapter"] for c in workdir.candidates()] == ["1"]
 
 
 @pytest.mark.parametrize("anchors", [

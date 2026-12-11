@@ -53,7 +53,7 @@ def test_same_sections_build_byte_identical_epub(tmp_path):
 def test_fake_model_returns_fixed_reply_and_records_calls():
     model = FakeModel(reply='[{"slug": "alpha"}]')
 
-    reply = model.ask("chapter body", model_id="claude-sonnet-5-5")
+    reply = model.ask("chapter body", model_id="claude-sonnet-5-5", schema={})
 
     assert reply == '[{"slug": "alpha"}]'
     assert [(c.prompt, c.model_id) for c in model.calls] == [("chapter body", "claude-sonnet-5-5")]
@@ -62,4 +62,4 @@ def test_fake_model_returns_fixed_reply_and_records_calls():
 def test_fake_model_can_reply_per_prompt():
     model = FakeModel(reply=lambda prompt, model_id: f"{model_id}:{prompt.upper()}")
 
-    assert model.ask("beta", model_id="m") == "m:BETA"
+    assert model.ask("beta", model_id="m", schema={}) == "m:BETA"

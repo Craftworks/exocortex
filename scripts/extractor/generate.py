@@ -14,7 +14,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from extractor.errors import ExtractError
+from extractor.errors import BadOutput
 from extractor.output_shape import boolean, fields, load_json, one_line, one_line_string, string
 
 # 章ごとの候補抽出に使うモデル（Sonnet 級）。
@@ -135,11 +135,11 @@ def build_prompt(chapter_text: str) -> str:
 
 
 def parse_output(reply: str, ref: str) -> ChapterOutput:
-    """章 ref の呼び出しの出力を読む。出力の形に合わなければ ExtractError を投げる。"""
+    """章 ref の呼び出しの出力を読む。出力の形に合わなければ BadOutput を投げる。"""
     where = f"章 {ref} の出力"
     claims, digest = fields(load_json(reply, where), ("claims", "digest"), where)
     if not isinstance(claims, list):
-        raise ExtractError(f"{where}の claims が一覧ではない")
+        raise BadOutput(f"{where}の claims が一覧ではない")
     summary, concepts, references = fields(
         digest, ("summary", "concepts", "references"), f"{where}の digest")
     return ChapterOutput(
@@ -165,9 +165,9 @@ def _candidate(value, where: str) -> Candidate:
 
 
 def parse_anchors(value, where: str) -> list[str]:
-    """照合に使う句の一覧を読む。数か長さの上限を超えたら ExtractError を投げる。"""
+    """照合に使う句の一覧を読む。数か長さの上限を超えたら BadOutput を投げる。"""
     if not isinstance(value, list) or not 1 <= len(value) <= MAX_ANCHORS:
-        raise ExtractError(f"{where}は、1つ以上{MAX_ANCHORS}つまでの一覧にする")
+        raise BadOutput(f"{where}は、1つ以上{MAX_ANCHORS}つまでの一覧にする")
     return [_anchor(a, f"{where}の {i} 番目") for i, a in enumerate(value, 1)]
 
 
@@ -181,7 +181,7 @@ def _anchor(value, where: str) -> str:
         words = _WORD_BREAK.split(anchor)
         too_long = len(words) > MAX_ANCHOR_WORDS or any(len(w) > MAX_ANCHOR_CHARS for w in words)
     if too_long:
-        raise ExtractError(
+        raise BadOutput(
             f"{where}が長すぎる。{MAX_ANCHOR_CHARS}文字以内（英語は{MAX_ANCHOR_WORDS}語以内）にする"
         )
     return anchor
@@ -189,5 +189,5 @@ def _anchor(value, where: str) -> str:
 
 def _digest_items(value, where: str) -> list[str]:
     if not isinstance(value, list) or len(value) > MAX_DIGEST_ITEMS:
-        raise ExtractError(f"{where}は、{MAX_DIGEST_ITEMS}件までの一覧にする")
+        raise BadOutput(f"{where}は、{MAX_DIGEST_ITEMS}件までの一覧にする")
     return [string(v, MAX_DIGEST_ITEM_CHARS, where) for v in value]
