@@ -148,8 +148,8 @@ def parse_output(reply: str, ref: str) -> ChapterOutput:
 def _candidate(value, where: str) -> Candidate:
     claim, slug, anchors = _fields(value, ("claim", "slug", "anchors"), where)
     return Candidate(
-        _string(claim, MAX_CLAIM_CHARS, f"{where}の claim"),
-        _string(slug, MAX_SLUG_CHARS, f"{where}の slug"),
+        _line(claim, MAX_CLAIM_CHARS, f"{where}の claim"),
+        _line(slug, MAX_SLUG_CHARS, f"{where}の slug"),
         _anchors(anchors, f"{where}の anchors"),
     )
 
@@ -161,8 +161,8 @@ def _anchors(value, where: str) -> list[str]:
 
 
 def _anchor(value, where: str) -> str:
-    # 改行や連続する空白は1つにまとめて記録する。照合の結果は変わらない。
-    anchor = " ".join(_text(value, where).split())
+    # まとめても、照合の結果は変わらない。
+    anchor = _one_line(value, where)
     if any(unicodedata.east_asian_width(c) in "WF" for c in anchor):
         too_long = len(anchor) > MAX_ANCHOR_CHARS
     else:
@@ -194,6 +194,15 @@ def _string(value, max_chars: int, where: str) -> str:
     if len(text) > max_chars:
         raise ExtractError(f"{where}が、上限の{max_chars}文字を超えた")
     return text
+
+
+def _line(value, max_chars: int, where: str) -> str:
+    return _string(_one_line(value, where), max_chars, where)
+
+
+def _one_line(value, where: str) -> str:
+    """改行や連続する空白を、1つの空白にまとめる。案の見出しや表の行が崩れないようにする。"""
+    return " ".join(_text(value, where).split())
 
 
 def _text(value, where: str) -> str:

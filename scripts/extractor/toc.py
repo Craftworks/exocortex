@@ -3,7 +3,7 @@
 章の指し方は spec/catalog.md の「章と節の指し方」に従う。章として読むのは、番号の
 ある項目と、参照の正本の版の `extra_chapters` に書いた番号のない項目である。ほかの
 番号のない項目（Preface、Index、部の見出しなど）は章にせず、章の範囲の区切りにする。
-章の下の項目（節）は読まない。
+章の直下の項目は節として、書かれたとおりに章に添える。
 """
 from __future__ import annotations
 
@@ -26,11 +26,13 @@ class TocItem:
     number: str | None  # 章の番号。番号のない項目は None
     title: str  # 番号と区切りを除いた見出し
     chapter: str | None  # 章として読むときの指し方。読まない項目は None
+    sections: tuple[str, ...] = ()  # 直下の節の見出し。目次に書かれたとおり
 
 
 @dataclass
 class _Node:
     item: TocItem
+    text: str  # 目次に書かれたとおりの項目
     children: list[_Node] = field(default_factory=list)
 
     def has_chapter(self) -> bool:
@@ -104,7 +106,8 @@ def _parse_list(lines: list[str]) -> list[_Node]:
         if not text.startswith("- "):
             continue
         indent = len(line) - len(text)
-        node = _Node(_parse_item(text[2:].strip()))
+        written = text[2:].strip()
+        node = _Node(_parse_item(written), written)
         while stack and stack[-1][0] >= indent:
             stack.pop()
         (stack[-1][1].children if stack else roots).append(node)
@@ -126,8 +129,11 @@ def _flatten(nodes: list[_Node]) -> list[tuple[TocItem, bool]]:
     items = []
     for node in nodes:
         is_part = node.item.number is None and node.has_chapter()
-        items.append((node.item, is_part))
-        # 部だけは、下の章を読む。
+        # 部だけは、下の章を読む。ほかの項目の下にあるのは節である。
         if is_part:
+            items.append((node.item, True))
             items.extend(_flatten(node.children))
+        else:
+            sections = tuple(child.text for child in node.children)
+            items.append((replace(node.item, sections=sections), False))
     return items

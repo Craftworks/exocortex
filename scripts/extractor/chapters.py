@@ -10,6 +10,9 @@
 
 番号のない項目（Summary や Conclusion など）は、章の中の節と同じ名前のことがある。
 本物は後ろにあるので、次の見出しより手前にある同じ名前の行のうち、最後の行を選ぶ。
+
+節の見出しは、章の中で、章と同じく目次の順と後に続く本文の量で選ぶ。節の範囲は、
+次の節の見出しが見つかったときと、目次で最後の節のときだけ決まる。
 """
 from __future__ import annotations
 
@@ -26,9 +29,24 @@ MAX_TITLE_LINES = 3
 
 
 @dataclass(frozen=True)
+class Section:
+    title: str  # 目次に書かれたとおりの見出し
+    lines: tuple[int, int]  # 見出しの行から節の終わりまで。章の lines と同じ数え方
+
+
+@dataclass(frozen=True)
 class Chapter:
     ref: str  # 章の指し方。番号か、番号のない章の見出し
     lines: tuple[int, int]  # 全文テキストの行。両端を含み、1から数える
+    has_sections: bool = False  # 目次に節があるか
+    sections: tuple[Section, ...] = ()  # 本文で範囲が決まった節
+
+    def section_of(self, lines: tuple[int, int]) -> str | None:
+        """lines の全体が1つの節に入るなら、その節の見出し。"""
+        first, last = lines
+        return next(
+            (s.title for s in self.sections if s.lines[0] <= first and last <= s.lines[1]), None
+        )
 
 
 @dataclass(frozen=True)
@@ -66,19 +84,45 @@ def split_chapters(lines: list[str], toc: list[TocItem]) -> ChapterSplit:
     read = set()
     ends = [h.start for h in headings[1:]] + [len(lines)]
     for heading, end in zip(headings, ends):
-        ref = toc[heading.item].chapter
+        item = toc[heading.item]
+        ref = item.chapter
         if ref is None:
             continue
         while end > heading.stop and not normalized[end - 1]:
             end -= 1
         if end > heading.stop:
-            chapters.append(Chapter(ref, (heading.start + 1, end)))
+            sections = _find_sections(normalized[:end], heading.stop, item.sections)
+            chapters.append(
+                Chapter(ref, (heading.start + 1, end), bool(item.sections), sections)
+            )
             read.add(heading.item)
     unread = [
         item.chapter for index, item in enumerate(toc)
         if item.chapter is not None and index not in read
     ]
     return ChapterSplit(chapters, unread)
+
+
+def _find_sections(lines: list[str], start: int, titles: tuple[str, ...]) -> tuple[Section, ...]:
+    """start から lines の終わりまでの章の本文で、範囲の決まる節を返す。"""
+    keys = [_squash(_normalize(title)) for title in titles]
+    found = []
+    for at in range(start, len(lines)):
+        for index, key in enumerate(keys):
+            length = _title_length(lines, at, key)
+            if length:
+                found.append(_Heading(index, at, at + length))
+    headings = _align(lines, found)
+    sections = []
+    for heading, following in zip(headings, [*headings[1:], None]):
+        if following is not None and following.item == heading.item + 1:
+            end = following.start
+        elif heading.item == len(titles) - 1:
+            end = len(lines)
+        else:
+            continue
+        sections.append(Section(titles[heading.item], (heading.start + 1, end)))
+    return tuple(sections)
 
 
 def _find_headings(lines: list[str], toc: list[TocItem], loosest: _Form) -> list[_Heading]:

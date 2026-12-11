@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -59,6 +60,20 @@ def check_preconditions(mode: str, source_id: str, repo_root: Path) -> Extractio
             )
     source = find_source_file(entry) if mode == "grounded" else None
     return ExtractionPlan(entry=entry, source=source)
+
+
+def framework_commit(repo_root: Path) -> str:
+    """来歴記録に残す、Exocortex のリポジトリのコミット。分からなければ抽出しない。"""
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(repo_root), "rev-parse", "--verify", "HEAD"],
+            capture_output=True, text=True, timeout=30, check=True,
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        raise ExtractError(
+            f"{repo_root} のコミットを git で調べられない。来歴記録に残せないので抽出しない"
+        ) from e
+    return done.stdout.strip()
 
 
 def find_source_file(entry: CatalogEntry) -> SourceFile:

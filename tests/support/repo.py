@@ -4,17 +4,49 @@
 """
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 
 from support.epub import Section, build_epub
 
 
+def _find_git() -> str:
+    """git の本体の場所。macOS の /usr/bin/git は呼ぶたびに本体を探すので、遅い。"""
+    found = shutil.which("git")
+    assert found, "テストには git が要る"
+    exec_path = subprocess.run(
+        [found, "--exec-path"], check=True, capture_output=True, text=True, timeout=30
+    ).stdout.strip()
+    return shutil.which("git", path=exec_path) or found
+
+
+# テストは PATH を空にするので、git の場所は先に調べておく。
+GIT = _find_git()
+
+
+def git(directory: Path, *args: str) -> str:
+    """作者の git の設定を持ち込まずに、directory で git を実行する。"""
+    env = os.environ | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    return subprocess.run(
+        [GIT, "-C", str(directory), "-c", "user.name=test", "-c", "user.email=test@example.invalid",
+         *args],
+        env=env, check=True, capture_output=True, text=True, timeout=30,
+    ).stdout.strip()
+
+
 class KnowledgeRepo:
-    """catalog/ と claims/ を持つ、合成のリポジトリ。"""
+    """catalog/ と claims/ を持つ、合成のリポジトリ。コミットが1つある git リポジトリ。"""
 
     def __init__(self, root: Path):
         self.root = root
+        git(root, "init", "--quiet")
+        git(root, "commit", "--quiet", "--allow-empty", "--message", "synthetic")
+
+    def head(self) -> str:
+        return git(self.root, "rev-parse", "HEAD")
 
     def add_catalog(
         self, source_id: str, *, status: str = "adopted", kind: str = "books",
@@ -61,11 +93,11 @@ class KnowledgeRepo:
         return path
 
     def snapshot(self) -> dict[str, bytes]:
-        """リポジトリの全ファイルの中身。何も作られていないことを確かめるのに使う。"""
+        """git の管理領域を除く全ファイルの中身。何も作られていないことを確かめるのに使う。"""
         return {
             str(p.relative_to(self.root)): p.read_bytes()
             for p in sorted(self.root.rglob("*"))
-            if p.is_file()
+            if p.is_file() and ".git" not in p.relative_to(self.root).parts
         }
 
 

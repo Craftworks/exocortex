@@ -8,7 +8,7 @@ import pytest
 from support.cli import REPO_ROOT, run_main
 from support.fake_model import FakeModel
 from support.outputs import Workdir
-from support.repo import Corpus, KnowledgeRepo, install_executable
+from support.repo import GIT, Corpus, KnowledgeRepo, install_executable
 
 # 上限の値を小さくして確かめるテストが、main と同じ extractor モジュールを読めるようにする。
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -45,9 +45,11 @@ def isolated_env(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
-    empty_bin = tmp_path / "empty-bin"
-    empty_bin.mkdir()
-    monkeypatch.setenv("PATH", str(empty_bin))
+    # 抽出器が使う git だけを置く。
+    bare_bin = tmp_path / "bare-bin"
+    bare_bin.mkdir()
+    (bare_bin / "git").symlink_to(GIT)
+    monkeypatch.setenv("PATH", str(bare_bin))
 
 
 @pytest.fixture
