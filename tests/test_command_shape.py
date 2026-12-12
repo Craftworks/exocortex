@@ -4,6 +4,8 @@
 """
 from __future__ import annotations
 
+import importlib.metadata
+
 import pytest
 
 from support.epub import Section, build_epub
@@ -38,6 +40,9 @@ def test_no_flag_stops_with_exit_2(cli, repo, original):
     ("--create", "synthetic-book", "--suggest", "{outside}"),
     ("--compare", "synthetic-book", "--suggest", "{outside}"),
     ("--create", "synthetic-book", "--compare", "synthetic-book", "--suggest", "{outside}"),
+    ("--create", "synthetic-book", "--create", "other-book"),
+    ("--compare", "synthetic-book", "--compare", "other-book"),
+    ("--suggest", "{outside}", "--suggest", "{outside}"),
 ])
 def test_two_or_more_flags_stop_with_exit_2(cli, repo, original, argv):
     argv = tuple(a.replace("{outside}", str(original)) for a in argv)
@@ -55,3 +60,25 @@ def test_source_id_with_a_flag_stops_with_exit_2(cli, repo, original):
 
 def test_the_old_suggest_id_flag_is_gone(cli, repo, original):
     assert_usage_error_and_nothing_written(cli, repo, "--suggest-id", str(original))
+
+
+@pytest.mark.parametrize("flag", ["--create", "--compare", "--suggest"])
+def test_a_flag_without_a_value_stops_with_our_usage_and_exit_2(cli, repo, original, flag):
+    result = cli("catalog", flag)
+
+    assert result.code == 2
+    assert "使い方" in result.err
+    assert repo.snapshot() == {}
+
+
+def test_usage_errors_come_before_the_dependency_check(cli, repo, original, monkeypatch):
+    def not_installed(name):
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(importlib.metadata, "version", not_installed)
+
+    result = cli("catalog", "synthetic-book")
+
+    assert result.code == 2
+    assert "使い方" in result.err
+    assert "pip install" not in result.err

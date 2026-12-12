@@ -22,6 +22,19 @@ REEXEC_MARK = "EXOCORTEX_REEXECUTED"
 INSTALL_STEPS = "  .venv/bin/python -m pip install -r requirements.txt"
 
 
+CATALOG_USAGE = (
+    "exocortex catalog: エラー: 次のうち、ちょうど1つを指定する\n"
+    "使い方:\n"
+    "  exocortex catalog --suggest <ファイルのパス>\n"
+    "  exocortex catalog --create <出典ID>\n"
+    "  exocortex catalog --compare <出典ID>"
+)
+
+
+class CatalogUsageError(Exception):
+    """catalog の指定が、使い方に合わない。"""
+
+
 def error_code(command):
     """エラーで止まるときの終了コード。catalog の 1 は、原典との照合で違いがあったことを表す。"""
     return 2 if command == "catalog" else 1
@@ -94,16 +107,32 @@ def main(argv=None, *, repo_root=None, model=None, title_lookup=None):
     sub.add_parser("check", help="公開前の確認と参照整合の検証")
 
     p_catalog = sub.add_parser("catalog", help="原典から目録を作る")
-    p_catalog.add_argument("--suggest", metavar="パス",
+    p_catalog.add_argument("--suggest", metavar="パス", action="append",
                            help="EPUB から、出典 ID の案と corpus に置くコマンドを表示する")
-    p_catalog.add_argument("--create", metavar="出典ID",
+    p_catalog.add_argument("--create", metavar="出典ID", action="append",
                            help="corpus の原典から目録を作る")
-    p_catalog.add_argument("--compare", metavar="出典ID",
+    p_catalog.add_argument("--compare", metavar="出典ID", action="append",
                            help="原典と目録を比べて、違いを報告する")
     # 出典 ID だけを渡す旧形式を、使い方の誤りとして扱うために受け取る。
     p_catalog.add_argument("extra", nargs="*", help=argparse.SUPPRESS)
 
-    args, unknown = parser.parse_known_args(argv)
+    # catalog の引数の誤りは、argparse の英語のメッセージではなく、日本語の使い方で伝える。
+    def catalog_error(message):
+        raise CatalogUsageError(message)
+
+    p_catalog.error = catalog_error
+    try:
+        args, unknown = parser.parse_known_args(argv)
+        if args.command == "catalog":
+            flags = [v for v in (args.suggest, args.create, args.compare) if v is not None]
+            # 同じ指定の繰り返しも、2個以上と数える。
+            if len(flags) != 1 or len(flags[0]) != 1 or args.extra or unknown:
+                raise CatalogUsageError("")
+            args.suggest, args.create, args.compare = (v[0] if v else None for v in (
+                args.suggest, args.create, args.compare))
+    except CatalogUsageError:
+        print(CATALOG_USAGE, file=sys.stderr)
+        return 2
     if unknown and args.command != "catalog":
         parser.error(f"unrecognized arguments: {' '.join(unknown)}")
     root = Path(repo_root) if repo_root else REPO_ROOT
@@ -132,14 +161,6 @@ def main(argv=None, *, repo_root=None, model=None, title_lookup=None):
     if args.command == "check":
         return run_check(repo_root=root)
     if args.command == "catalog":
-        given = [f for f in (args.suggest, args.create, args.compare) if f is not None]
-        if len(given) != 1 or args.extra or unknown:
-            print("exocortex catalog: エラー: 次のうち、ちょうど1つを指定する\n"
-                  "使い方:\n"
-                  "  exocortex catalog --suggest <ファイルのパス>\n"
-                  "  exocortex catalog --create <出典ID>\n"
-                  "  exocortex catalog --compare <出典ID>", file=sys.stderr)
-            return 2
         if args.suggest is not None:
             return run_suggest_id(args.suggest, repo_root=root, title_lookup=title_lookup)
         if args.create is not None:
