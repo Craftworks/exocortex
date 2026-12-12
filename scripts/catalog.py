@@ -6,6 +6,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from catalog_compare import compare_with_catalog
 from catalog_summary import write_summary
 from catalog_writer import read_bibliography, render_catalog
 from epub_isbn import search_isbns
@@ -74,7 +75,7 @@ def run_catalog(
     try:
         _check_source_id(source_id)
         target = repo_root / "catalog" / "books" / f"{source_id}.md"
-        _check_not_cataloged(source_id, target, repo_root)
+        _check_not_in_other_kinds(source_id, target, repo_root)
         epub_path = _find_epub(source_id)
         metadata = read_metadata(epub_path)
         if metadata.language not in SUPPORTED_LANGUAGES:
@@ -89,6 +90,8 @@ def run_catalog(
         return 2
     bibliography = read_bibliography(metadata, metadata.language)
     isbns = resolve_isbns(search.found, bibliography.title, title_lookup or online_title_lookup)
+    if target.exists():
+        return _report_comparison(target, repo_root, bibliography, toc, isbns)
     for resolved in isbns:
         if resolved.outcome is Outcome.MISMATCH:
             print(f"exocortex catalog: 警告: {describe(resolved)}", file=sys.stderr)
@@ -116,14 +119,26 @@ def _check_source_id(source_id: str) -> None:
         raise ExtractError(f"出典 ID {source_id!r} にパスの要素が含まれている")
 
 
-def _check_not_cataloged(source_id: str, target: Path, repo_root: Path) -> None:
-    """目録がある出典は書き換えない。原典との照合は、まだない。"""
-    if target.exists():
-        raise ExtractError(
-            f"{target.relative_to(repo_root)} がすでにある。目録は書き換えない"
-            "（原典との照合は、まだ対応していない）"
-        )
-    if source_id in _source_ids(repo_root):
+def _report_comparison(target: Path, repo_root: Path, bibliography, toc, isbns) -> int:
+    """目録がある出典は書き換えず、原典との違いを報告する。違いがあれば 1。"""
+    try:
+        comparison = compare_with_catalog(target, bibliography, toc, isbns)
+    except ExtractError as e:
+        print(f"exocortex catalog: エラー: {e}", file=sys.stderr)
+        return 2
+    print(f"原典と目録を照合した: {target.relative_to(repo_root)}（目録は書き換えない）")
+    for line in comparison.lines:
+        print(line)
+    if comparison.differences:
+        print(f"違いが {comparison.differences} 件ある")
+        return 1
+    print("違いはなかった")
+    return 0
+
+
+def _check_not_in_other_kinds(source_id: str, target: Path, repo_root: Path) -> None:
+    """books 以外にある出典 ID は、books の目録として作らない。books の目録は照合の対象になる。"""
+    if not target.exists() and source_id in _source_ids(repo_root):
         raise ExtractError(f"出典 ID {source_id} は、books 以外の目録にすでにある")
 
 

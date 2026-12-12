@@ -1,6 +1,6 @@
 """spec/catalog-command.md のテスト2「目録の書誌情報」とテスト3「目次」。
 
-ISBN と書名との一致（test_isbn.py と test_title_match.py）、概要（test_summary.py）、原典との照合（チケット 05）は含まない。
+ISBN と書名との一致（test_isbn.py と test_title_match.py）、概要（test_summary.py）、原典との照合（test_compare.py）は含まない。
 """
 from __future__ import annotations
 
@@ -94,9 +94,20 @@ def test_does_not_rewrite_an_existing_catalog(cli, corpus, repo):
 
     result = cli("catalog", "synthetic-book")
 
-    assert result.code == 2
-    assert "catalog/books/synthetic-book.md" in result.err
+    assert result.code == 1  # 書き換えずに、原典との照合を報告する（test_compare.py）
+    assert "書き換えない" in result.out
     assert path.read_bytes() == before
+
+
+def test_stops_when_the_source_id_exists_in_another_kind(cli, corpus, repo):
+    repo.add_catalog("synthetic-book", kind="community")
+    corpus.add_epub("synthetic-book")
+
+    result = cli("catalog", "synthetic-book")
+
+    assert result.code == 2
+    assert "books 以外" in result.err
+    assert not (repo.root / "catalog" / "books" / "synthetic-book.md").exists()
 
 
 @pytest.mark.parametrize("lang", ["en", "ja"])

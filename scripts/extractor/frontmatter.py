@@ -48,12 +48,23 @@ def read_editions(path: Path) -> list[dict[str, str]]:
 
 def read_isbns(path: Path) -> list[str]:
     """版の `formats` に書かれた ISBN。ハイフンは除いて返す。"""
-    isbns = []
+    return [isbn for edition in read_edition_isbns(path) for isbn in edition]
+
+
+def read_edition_isbns(path: Path) -> list[list[str]]:
+    """版ごとの `formats` の ISBN。ハイフンは除く。並びは read_editions と同じ。"""
+    editions: list[list[str]] = []
     for line in _frontmatter_lines(path):
+        if line.startswith("  - "):
+            editions.append([])
         key, sep, value = line.strip().removeprefix("- ").partition(":")
         if sep and key.strip() == "isbn":
-            isbns.append(unquote(value.strip()).replace("-", "").upper())
-    return isbns
+            isbn = unquote(value.strip()).replace("-", "").upper()
+            if editions:
+                editions[-1].append(isbn)
+            else:
+                editions.append([isbn])
+    return editions
 
 
 def _frontmatter_lines(path: Path) -> list[str]:
