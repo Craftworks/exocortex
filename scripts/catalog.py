@@ -7,7 +7,7 @@ from datetime import date
 from pathlib import Path
 
 from catalog_writer import read_bibliography, render_catalog
-from epub_isbn import IsbnSearch, search_isbns
+from epub_isbn import search_isbns
 from epub_metadata import Metadata, read_metadata
 from epub_toc import read_toc
 from extractor.errors import ExtractError

@@ -196,3 +196,12 @@ def test_the_text_that_was_searched_is_not_written_to_the_output(make_catalog, r
 
     assert "distinctive synthetic sentence" not in catalog_text(repo)
     assert "distinctive synthetic sentence" not in result.out + result.err
+
+
+@pytest.mark.parametrize("written", ["ISBN 1301234567", "ISBN1301234567", "ISBN-10: 1301234567",
+                                     "ISBN 1001234561", "ISBN 13 9781301234561"])
+def test_an_isbn_10_that_starts_like_a_label_suffix_is_still_found(make_catalog, repo, written):
+    # `ISBN 13...` の `13` は、ラベルの一部ではなく、ISBN の先頭かもしれない。
+    make_catalog([Section("Copyright", [written]), Section("1: Introduction", ["Text."])])
+
+    assert len(isbns_in_formats(repo)) == 1

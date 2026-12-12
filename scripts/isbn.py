@@ -8,7 +8,8 @@ import unicodedata
 # （UUID や、長い数字の一部を拾わないため）。
 _CANDIDATE = re.compile(r"(?<![0-9A-Za-z-])[0-9][0-9-]{8,16}[0-9Xx](?![0-9A-Za-z-])")
 # `ISBN978-4-...` のように、ラベルと数字が続けて書かれることがある。ラベルは空白に替える。
-_LABEL = re.compile(r"isbn(?:[- ]?1[03])?\s*[:：]?", re.IGNORECASE)
+# `ISBN 1301234567` の `13` は ISBN の先頭なので、数字が続く `10` と `13` はラベルに含めない。
+_LABEL = re.compile(r"isbn(?:[- ]?1[03](?!\d))?\s*[:：]?", re.IGNORECASE)
 
 
 def find_isbns(text: str) -> list[str]:
