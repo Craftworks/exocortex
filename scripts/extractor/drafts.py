@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass
 
 from extractor.errors import ExtractError
+from extractor.frontmatter import frontmatter_lines
 
 # 原典の本文を入れうるキー（spec/claims.md）。
 _BODY_KEYS = frozenset({
@@ -83,19 +84,43 @@ class RecordedClaim:
     lines: object
 
 
-def read_claims(text: str) -> list[RecordedClaim]:
+def read_claims(text: str, *, first_only: bool = False) -> list[RecordedClaim]:
     """主張ファイルの主張を、書かれた順に返す。
 
     主張は1つの見出しを持つので、YAML のブロックが読めない見出しも、値のない主張として
     数える。読めない主張が、照合から黙って漏れないようにするためである。
+    first_only のときは、見出しごとに最初のブロックだけを属性として読む。解説ファイルは
+    小見出しの下に、自分で書いた YAML の例を置けるからである。
     """
     claims: list[RecordedClaim] = []
     for number, section in enumerate(_HEADING.split(text)):
         blocks = _YAML_BLOCK.findall(section)
         if number and not blocks:  # 0番目は、最初の見出しより前
             blocks = [""]
+        if first_only:
+            blocks = blocks[:1]
         claims.extend(_read_block(block) for block in blocks)
     return claims
+
+
+def find_body_keys(text: str, *, first_only: bool = False) -> list[str]:
+    """frontmatter と YAML のブロックにある本文系のキーを、書かれた順に返す。値は読まない。"""
+    found: list[str] = []
+    # 最初の見出しより前のブロックは、属性ではないが、本文系のキーは見る。
+    head, *sections = _HEADING.split(text)
+    blocks = _YAML_BLOCK.findall(head) + [b for s in sections for b in _first(s, first_only)]
+    for chunk in ["\n".join(frontmatter_lines(text)), *blocks]:
+        for line in chunk.split("\n"):
+            key, colon, _ = line.partition(":")
+            key = key.strip()
+            if colon and key.lower() in _BODY_KEYS and key not in found:
+                found.append(key)
+    return found
+
+
+def _first(section: str, first_only: bool) -> list[str]:
+    blocks = _YAML_BLOCK.findall(section)
+    return blocks[:1] if first_only else blocks
 
 
 def _read_block(block: str) -> RecordedClaim:
