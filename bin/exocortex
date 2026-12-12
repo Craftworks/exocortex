@@ -94,7 +94,8 @@ def main(argv=None, *, repo_root=None, model=None):
     sub.add_parser("check", help="公開前の確認と参照整合の検証")
 
     p_catalog = sub.add_parser("catalog", help="原典から目録を作る")
-    p_catalog.add_argument("--suggest-id", metavar="パス", required=True,
+    p_catalog.add_argument("source_id", nargs="?", help="出典 ID。corpus の原典から目録を作る")
+    p_catalog.add_argument("--suggest-id", metavar="パス",
                            help="EPUB から、出典 ID の案と corpus に置くコマンドを表示する")
 
     args = parser.parse_args(argv)
@@ -111,7 +112,7 @@ def main(argv=None, *, repo_root=None, model=None):
     # scripts/ の実装は依存を import するので、依存を確かめてから読み込む。
     if str(SCRIPTS) not in sys.path:
         sys.path.insert(0, str(SCRIPTS))
-    from catalog import run_suggest_id
+    from catalog import run_catalog, run_suggest_id
     from check import run_check
     from extract import run_extract
     from show import run_show
@@ -124,7 +125,13 @@ def main(argv=None, *, repo_root=None, model=None):
     if args.command == "check":
         return run_check(repo_root=root)
     if args.command == "catalog":
-        return run_suggest_id(args.suggest_id, repo_root=root)
+        if (args.source_id is None) == (args.suggest_id is None):
+            print("exocortex catalog: エラー: 出典 ID か --suggest-id <パス> のどちらか1つを渡す",
+                  file=sys.stderr)
+            return 2
+        if args.suggest_id is not None:
+            return run_suggest_id(args.suggest_id, repo_root=root)
+        return run_catalog(args.source_id, repo_root=root)
     return 2
 
 

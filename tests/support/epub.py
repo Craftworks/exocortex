@@ -23,6 +23,7 @@ class Section:
     - heading：本文の見出し。省くと title と同じになる。None 以外の空文字列なら見出しを置かない
     - body_html：本文をそのまま書くときの XHTML。指定すると heading と paragraphs は使わない
     - in_nav：False なら、EPUB の目次に載せない
+    - depth：EPUB の目次での深さ。0 が最上位で、直前の項目より1つ深い項目は、その子になる
     """
 
     title: str
@@ -30,6 +31,7 @@ class Section:
     heading: str | None = None
     body_html: str | None = None
     in_nav: bool = True
+    depth: int = 0
 
     def body(self) -> str:
         if self.body_html is not None:
@@ -50,11 +52,13 @@ def build_epub(
     publisher: str | None = None,
     date: str | None = None,
     identifiers: Sequence[str] = (),
+    metadata_xml: str = "",
     extra_files: dict[str, bytes] | None = None,
 ) -> Path:
     """sections を読む順番に並べた EPUB 3 を path に書く。EPUB 2 の NCX も添える。
 
     identifiers は、組み立てる EPUB が必ず持つ UUID のほかに足す識別子である。
+    metadata_xml は、メタデータ（metadata 要素）の中にそのまま足す XML である。
     extra_files は、画像のように manifest に載せないファイルを、ZIP の中の名前で足す。
     """
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -63,6 +67,7 @@ def build_epub(
     elements += [("publisher", publisher)] if publisher is not None else []
     elements += [("date", date)] if date is not None else []
     extra_metadata = "".join(f"\n    <dc:{tag}>{escape(value)}</dc:{tag}>" for tag, value in elements)
+    extra_metadata += f"\n    {metadata_xml}" if metadata_xml else ""
     names = [f"section-{i:03d}.xhtml" for i in range(1, len(sections) + 1)]
     with zipfile.ZipFile(path, "w") as zf:
         _add(zf, "mimetype", "application/epub+zip", compress=False)
@@ -118,35 +123,71 @@ def _opf(title: str, lang: str, names: list[str], extra_metadata: str) -> str:
 """
 
 
+@dataclass
+class _Node:
+    section: Section
+    name: str
+    children: list[_Node] = field(default_factory=list)
+
+
+def _nav_tree(sections: list[Section], names: list[str]) -> list[_Node]:
+    """目次に載る項目を、depth に従って入れ子にする。深さが飛んだときは、1つ下に置く。"""
+    roots: list[_Node] = []
+    stack: list[_Node] = []
+    for section, name in zip(sections, names):
+        if not section.in_nav:
+            continue
+        node = _Node(section, name)
+        del stack[min(section.depth, len(stack)):]
+        (stack[-1].children if stack else roots).append(node)
+        stack.append(node)
+    return roots
+
+
 def _nav(title: str, lang: str, sections: list[Section], names: list[str]) -> str:
-    links = "\n".join(
-        f'      <li><a href="{n}">{escape(s.title)}</a></li>'
-        for s, n in zip(sections, names)
-        if s.in_nav
-    )
+    def items(nodes: list[_Node], indent: str) -> str:
+        out = []
+        for node in nodes:
+            link = f'<a href="{node.name}">{escape(node.section.title)}</a>'
+            if node.children:
+                out.append(f"{indent}<li>{link}\n{indent}  <ol>\n"
+                           f"{items(node.children, indent + '    ')}\n{indent}  </ol>\n{indent}</li>")
+            else:
+                out.append(f"{indent}<li>{link}</li>")
+        return "\n".join(out)
+
     body = f"""<nav epub:type="toc" id="toc">
     <h1>{escape(title)}</h1>
     <ol>
-{links}
+{items(_nav_tree(sections, names), "      ")}
     </ol>
   </nav>"""
     return _xhtml(title, lang, body)
 
 
 def _ncx(title: str, sections: list[Section], names: list[str]) -> str:
-    points = "\n".join(
-        f"""    <navPoint id="p{i}" playOrder="{i}">
-      <navLabel><text>{escape(s.title)}</text></navLabel>
-      <content src="{n}"/>
-    </navPoint>"""
-        for i, (s, n) in enumerate(((s, n) for s, n in zip(sections, names) if s.in_nav), 1)
-    )
+    order = 0
+
+    def points(nodes: list[_Node]) -> str:
+        nonlocal order
+        out = []
+        for node in nodes:
+            order += 1
+            number = order
+            children = points(node.children)
+            out.append(
+                f'''<navPoint id="p{number}" playOrder="{number}">
+      <navLabel><text>{escape(node.section.title)}</text></navLabel>
+      <content src="{node.name}"/>{children}
+    </navPoint>''')
+        return "\n".join(out)
+
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
   <head><meta name="dtb:uid" content="urn:uuid:00000000-0000-4000-8000-000000000000"/></head>
   <docTitle><text>{escape(title)}</text></docTitle>
   <navMap>
-{points}
+{points(_nav_tree(sections, names))}
   </navMap>
 </ncx>
 """

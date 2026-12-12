@@ -1,10 +1,14 @@
 """原典から目録を作るコマンド。契約は spec/catalog-command.md にある。"""
 from __future__ import annotations
 
+import os
 import sys
+from datetime import date
 from pathlib import Path
 
+from catalog_writer import read_bibliography, render_catalog
 from epub_metadata import Metadata, read_metadata
+from epub_toc import read_toc
 from extractor.errors import ExtractError
 from extractor.frontmatter import read_editions, unquote
 from extractor.preconditions import KINDS
@@ -43,6 +47,67 @@ def run_suggest_id(source: str, *, repo_root: Path) -> int:
         print("corpus に置くコマンド:")
         print(f"  {_cp_command(source, suggestion.source_id)}")
     return 0
+
+
+SUPPORTED_LANGUAGES = ("en", "ja")
+
+
+def run_catalog(source_id: str, *, repo_root: Path) -> int:
+    """corpus の原典から、目録 catalog/books/<出典ID>.md を書く。"""
+    try:
+        _check_source_id(source_id)
+        target = repo_root / "catalog" / "books" / f"{source_id}.md"
+        _check_not_cataloged(source_id, target, repo_root)
+        epub_path = _find_epub(source_id)
+        metadata = read_metadata(epub_path)
+        if metadata.language not in SUPPORTED_LANGUAGES:
+            raise ExtractError(
+                f"原典の言語（dc:language）が {metadata.language or '（なし）'} で、"
+                "en でも ja でもない。目録が対応する言語は英語と日本語だけである"
+            )
+        toc = read_toc(epub_path)
+    except ExtractError as e:
+        print(f"exocortex catalog: エラー: {e}", file=sys.stderr)
+        return 2
+    bibliography = read_bibliography(metadata, metadata.language)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(render_catalog(source_id, bibliography, toc, date.today()), encoding="utf-8")
+    print(f"目録を書いた: {target.relative_to(repo_root)}")
+    return 0
+
+
+def _check_source_id(source_id: str) -> None:
+    # 出典 ID はファイル名になる。目録や corpus の外を指せないよう、パスの要素を拒む。
+    if not source_id or source_id.startswith(".") or any(c in source_id for c in "/\\\0"):
+        raise ExtractError(f"出典 ID {source_id!r} にパスの要素が含まれている")
+
+
+def _check_not_cataloged(source_id: str, target: Path, repo_root: Path) -> None:
+    """目録がある出典は書き換えない。原典との照合は、まだない。"""
+    if target.exists():
+        raise ExtractError(
+            f"{target.relative_to(repo_root)} がすでにある。目録は書き換えない"
+            "（原典との照合は、まだ対応していない）"
+        )
+    if source_id in _source_ids(repo_root):
+        raise ExtractError(f"出典 ID {source_id} は、books 以外の目録にすでにある")
+
+
+def _find_epub(source_id: str) -> Path:
+    """corpus の books/<出典ID>.epub。EPUB と PDF が両方あれば EPUB を使う。"""
+    corpus = os.environ.get("EXOCORTEX_CORPUS", "")
+    if not corpus:
+        raise ExtractError("環境変数 EXOCORTEX_CORPUS が設定されていない。corpus の場所を設定する")
+    books = Path(corpus) / "books"
+    epub = books / f"{source_id}.epub"
+    if epub.is_file():
+        return epub
+    if (books / f"{source_id}.pdf").is_file():
+        raise ExtractError(
+            f"corpus にあるのは PDF の原典 books/{source_id}.pdf だけである。"
+            "目録は EPUB の原典からだけ作る。EPUB を手に入れる"
+        )
+    raise ExtractError(f"corpus に原典 books/{source_id}.epub がない")
 
 
 def _cataloged_books(repo_root: Path, title: str) -> list[tuple[str, str]]:
