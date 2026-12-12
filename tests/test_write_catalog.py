@@ -95,6 +95,8 @@ def test_does_not_rewrite_an_existing_catalog(cli, corpus, repo):
     result = cli("catalog", "--create", "synthetic-book")
 
     assert result.code == 2
+    assert "書き換えない" in result.err
+    assert "--compare" in result.err
     assert path.read_bytes() == before
 
 
