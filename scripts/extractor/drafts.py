@@ -106,7 +106,9 @@ def read_claims(text: str, *, first_only: bool = False) -> list[RecordedClaim]:
 def find_body_keys(text: str, *, first_only: bool = False) -> list[str]:
     """frontmatter と YAML のブロックにある本文系のキーを、書かれた順に返す。値は読まない。"""
     found: list[str] = []
-    blocks = [b for section in _HEADING.split(text)[1:] for b in _first(section, first_only)]
+    # 最初の見出しより前のブロックは、属性ではないが、本文系のキーは見る。
+    head, *sections = _HEADING.split(text)
+    blocks = _YAML_BLOCK.findall(head) + [b for s in sections for b in _first(s, first_only)]
     for chunk in ["\n".join(frontmatter_lines(text)), *blocks]:
         for line in chunk.split("\n"):
             key, colon, _ = line.partition(":")

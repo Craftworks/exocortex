@@ -169,3 +169,14 @@ def test_unreadable_claims_file_is_named_as_the_cause(cli, repo, place):
 
     assert result.code == 1
     assert f"{LABEL}: エラー: 主張ファイル synthetic-book.md を読めない" in result.out
+
+
+def test_body_key_in_a_block_before_the_first_heading_is_an_error(cli, repo, place):
+    place(claims_text("deep"), explanations_text("deep").replace(
+        "---\n\n## ", "---\n\n```yaml\ncontent: SECRET-VALUE\n```\n\n## ", 1))
+
+    result = cli("check")
+
+    assert result.code == 1
+    assert f"{LABEL}: エラー: 記録に本文系のキー content がある" in result.out
+    assert "SECRET-VALUE" not in result.out
