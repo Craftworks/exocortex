@@ -1,8 +1,8 @@
 """公開前の確認と参照整合の検証。いまあるのは、接地検証のやり直しと、解説ファイルの検査である。
 
 claims/ の grounded 方式の主張ファイルと、作業場所にある主張ファイルの案を照合し直す。
-あわせて、claims/ の解説ファイルを、主張ファイルと突き合わせて検査する。解説ファイルの
-検査は原典を要さない。
+あわせて、claims/ の解説ファイルを、主張ファイルと突き合わせて検査する。主張ファイルと
+citations、解説ファイルの本文系のキーの検査は、原典を要さない。
 原典から全文テキストを作り直し、原典ファイルと全文テキストの SHA-256 が来歴記録と
 一致するときだけ照合する。所見に出すのは主張 ID と理由だけで、原典の文は出さない。
 """
@@ -32,6 +32,7 @@ class Target:
     source_id: str
     claims: Path
     citations: Path
+    citations_label: str
 
 
 EXPLANATIONS_SUFFIX = ".explanations.md"
@@ -44,6 +45,7 @@ def run_check(*, repo_root: Path) -> int:
         print("check: 照合し直す主張ファイルがない")
     failed = False
     for target in targets:
+        failed = _check_body_keys(target) or failed
         try:
             findings, count = _recheck(target, repo_root)
         except SourceMissing as e:
@@ -76,14 +78,40 @@ def _targets(repo_root: Path) -> list[Target]:
             if _is_research(path):
                 continue
             citations = repo_root / "citations" / kind / path.name
-            targets.append(Target(f"repo:claims/{kind}/{path.name}", path.stem, path, citations))
+            targets.append(Target(f"repo:claims/{kind}/{path.name}", path.stem, path, citations,
+                                  f"repo:citations/{kind}/{path.name}"))
     tmp = os.environ.get("EXOCORTEX_TMP", "")
     if tmp:
         for path in sorted(Path(tmp, WORK_ROOT).glob(f"*/{CLAIMS_FILE}")):
             source_id = path.parent.name
             label = f"tmp:{WORK_ROOT}/{source_id}/{CLAIMS_FILE}"
-            targets.append(Target(label, source_id, path, path.with_name(CITATIONS_FILE)))
+            targets.append(Target(label, source_id, path, path.with_name(CITATIONS_FILE),
+                                  f"tmp:{WORK_ROOT}/{source_id}/{CITATIONS_FILE}"))
     return targets
+
+
+def _check_body_keys(target: Target) -> bool:
+    """grounded 方式の主張ファイルと、対の citations の本文系のキーを検査する。
+
+    あれば結果を出して True を返す。読めないファイルは、照合のほうが報告するので、ここでは
+    飛ばす。research 方式の主張ファイルは検査せず、対の citations も検査しない。
+    """
+    try:
+        if read_top_level(target.claims).get("mode") != "grounded":
+            return False
+    except (OSError, UnicodeError):
+        return False
+    failed = False
+    for label, path in ((target.label, target.claims), (target.citations_label, target.citations)):
+        try:
+            keys = find_body_keys(path.read_text(encoding="utf-8")) if path.is_file() else []
+        except (OSError, UnicodeError):
+            continue
+        for key in keys:
+            # 値は原典の文でありうるので、キーだけを示す。
+            print(f"{label}: エラー: 記録に本文系のキー {key} がある。原典の本文は記録に書かない")
+            failed = True
+    return failed
 
 
 def _explanation_files(repo_root: Path) -> list[Path]:
