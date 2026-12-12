@@ -94,11 +94,18 @@ def main(argv=None, *, repo_root=None, model=None, title_lookup=None):
     sub.add_parser("check", help="公開前の確認と参照整合の検証")
 
     p_catalog = sub.add_parser("catalog", help="原典から目録を作る")
-    p_catalog.add_argument("source_id", nargs="?", help="出典 ID。corpus の原典から目録を作る")
-    p_catalog.add_argument("--suggest-id", metavar="パス",
+    p_catalog.add_argument("--suggest", metavar="パス",
                            help="EPUB から、出典 ID の案と corpus に置くコマンドを表示する")
+    p_catalog.add_argument("--create", metavar="出典ID",
+                           help="corpus の原典から目録を作る")
+    p_catalog.add_argument("--compare", metavar="出典ID",
+                           help="原典と目録を比べて、違いを報告する")
+    # 出典 ID だけを渡す旧形式を、使い方の誤りとして扱うために受け取る。
+    p_catalog.add_argument("extra", nargs="*", help=argparse.SUPPRESS)
 
-    args = parser.parse_args(argv)
+    args, unknown = parser.parse_known_args(argv)
+    if unknown and args.command != "catalog":
+        parser.error(f"unrecognized arguments: {' '.join(unknown)}")
     root = Path(repo_root) if repo_root else REPO_ROOT
 
     unmet = unmet_requirements()
@@ -112,7 +119,7 @@ def main(argv=None, *, repo_root=None, model=None, title_lookup=None):
     # scripts/ の実装は依存を import するので、依存を確かめてから読み込む。
     if str(SCRIPTS) not in sys.path:
         sys.path.insert(0, str(SCRIPTS))
-    from catalog import run_catalog, run_suggest_id
+    from catalog import run_compare, run_create, run_suggest_id
     from check import run_check
     from extract import run_extract
     from show import run_show
@@ -125,14 +132,20 @@ def main(argv=None, *, repo_root=None, model=None, title_lookup=None):
     if args.command == "check":
         return run_check(repo_root=root)
     if args.command == "catalog":
-        if (args.source_id is None) == (args.suggest_id is None):
-            print("exocortex catalog: エラー: 出典 ID か --suggest-id <パス> のどちらか1つを渡す",
-                  file=sys.stderr)
+        given = [f for f in (args.suggest, args.create, args.compare) if f is not None]
+        if len(given) != 1 or args.extra or unknown:
+            print("exocortex catalog: エラー: 次のうち、ちょうど1つを指定する\n"
+                  "使い方:\n"
+                  "  exocortex catalog --suggest <ファイルのパス>\n"
+                  "  exocortex catalog --create <出典ID>\n"
+                  "  exocortex catalog --compare <出典ID>", file=sys.stderr)
             return 2
-        if args.suggest_id is not None:
-            return run_suggest_id(args.suggest_id, repo_root=root, title_lookup=title_lookup)
-        return run_catalog(args.source_id, repo_root=root, title_lookup=title_lookup,
-                           model=model)
+        if args.suggest is not None:
+            return run_suggest_id(args.suggest, repo_root=root, title_lookup=title_lookup)
+        if args.create is not None:
+            return run_create(args.create, repo_root=root, title_lookup=title_lookup,
+                              model=model)
+        return run_compare(args.compare, repo_root=root, title_lookup=title_lookup)
     return 2
 
 

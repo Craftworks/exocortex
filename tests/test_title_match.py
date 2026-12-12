@@ -27,7 +27,7 @@ FRONT_MATTER = [
 def make_catalog(cli, corpus):
     def call(lookup, sections=FRONT_MATTER, *, title="Synthetic Book", **options):
         corpus.add_epub("synthetic-book", sections, title=title, **options)
-        return cli("catalog", "synthetic-book", title_lookup=lookup)
+        return cli("catalog", "--create", "synthetic-book", title_lookup=lookup)
 
     return call
 
@@ -264,7 +264,7 @@ def test_fetch_treats_timeouts_and_resets_as_not_found(monkeypatch, error):
     assert title_lookup.fetch(OPEN_LIBRARY_URL.format(PRINT)) is None
 
 
-# --- --suggest-id ---------------------------------------------------------------------------
+# --- --suggest ---------------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -274,7 +274,7 @@ def suggest(cli, tmp_path):
     def call(lookup, sections=FRONT_MATTER, *, title="Synthetic Book", **options):
         path = tmp_path / "downloads" / "downloaded.epub"
         build_epub(path, sections, title=title, **options)
-        return cli("catalog", "--suggest-id", str(path), title_lookup=lookup)
+        return cli("catalog", "--suggest", str(path), title_lookup=lookup)
 
     return call
 

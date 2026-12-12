@@ -1,6 +1,6 @@
 """spec/catalog-command.md のテスト7「原典との照合」。
 
-目録がある出典に `catalog <出典ID>` を実行したときの、終了コード、報告、目録が変わらないこと。
+目録がある出典に `catalog --compare <出典ID>` を実行したときの、終了コード、報告、目録が変わらないこと。
 """
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ def compare(cli, corpus, repo, lookup):
     def call(sections=SECTIONS, **options):
         corpus.add_epub("synthetic-book", sections, **{
             "identifiers": [f"urn:isbn:{PRINT}"], **OPTIONS, **options})
-        result = cli("catalog", "synthetic-book", title_lookup=lookup, model=model)
+        result = cli("catalog", "--compare", "synthetic-book", title_lookup=lookup, model=model)
         assert model.prompts == []  # 照合では概要を書かせない
         return result
 
@@ -266,7 +266,7 @@ def test_stops_with_exit_2_when_the_original_is_missing(cli, corpus, repo):
     path = write_catalog(repo)
     before = path.read_bytes()
 
-    result = cli("catalog", "synthetic-book")
+    result = cli("catalog", "--compare", "synthetic-book")
 
     assert result.code == 2
     assert path.read_bytes() == before

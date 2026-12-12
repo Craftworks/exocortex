@@ -34,7 +34,7 @@ def lookup():
 def make_catalog(cli, corpus, repo, lookup):
     def call(sections=None, **options):
         corpus.add_epub("synthetic-book", sections, title="Synthetic Book", **options)
-        return cli("catalog", "synthetic-book", title_lookup=lookup)
+        return cli("catalog", "--create", "synthetic-book", title_lookup=lookup)
 
     return call
 

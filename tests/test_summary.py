@@ -24,7 +24,7 @@ SECTIONS = [
 def make_catalog(cli, corpus):
     def call(model, sections=None, **options):
         corpus.add_epub("synthetic-book", sections or SECTIONS, **options)
-        return cli("catalog", "synthetic-book", model=model)
+        return cli("catalog", "--create", "synthetic-book", model=model)
 
     return call
 
@@ -101,7 +101,7 @@ def test_falls_back_to_placeholder_with_warning_and_still_writes_catalog(make_ca
 def test_falls_back_when_claude_is_not_on_path(cli, corpus, repo):
     corpus.add_epub("synthetic-book", SECTIONS)
 
-    result = cli("catalog", "synthetic-book", model=ClaudeCodeModel())  # PATH に claude はない
+    result = cli("catalog", "--create", "synthetic-book", model=ClaudeCodeModel())  # PATH に claude はない
 
     assert result.code == 0
     assert "警告" in result.err
@@ -119,7 +119,7 @@ def test_does_not_overwrite_a_catalog_made_while_the_model_was_running(cli, corp
             path.write_text("作者が書いた目録\n", encoding="utf-8")
             return super().ask(prompt, model_id=model_id, schema=schema)
 
-    result = cli("catalog", "synthetic-book", model=SlowModel())
+    result = cli("catalog", "--create", "synthetic-book", model=SlowModel())
 
     assert result.code == 2
     assert path.read_text(encoding="utf-8") == "作者が書いた目録\n"

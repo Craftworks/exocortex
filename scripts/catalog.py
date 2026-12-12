@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import sys
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
@@ -68,10 +69,60 @@ def run_suggest_id(
 SUPPORTED_LANGUAGES = ("en", "ja")
 
 
-def run_catalog(
+def run_create(
     source_id: str, *, repo_root: Path, title_lookup: TitleLookup | None = None, model=None
 ) -> int:
     """corpus の原典から、目録 catalog/books/<出典ID>.md を書く。"""
+    source = _read_source(source_id, repo_root, title_lookup)
+    if isinstance(source, int):
+        return source
+    target = source.target
+    for resolved in source.isbns:
+        if resolved.outcome is Outcome.MISMATCH:
+            print(f"exocortex catalog: 警告: {describe(resolved)}", file=sys.stderr)
+    summary = write_summary(model if model is not None else ClaudeCodeModel(),
+                            source.bibliography, source.toc)
+    if summary.warning:
+        print(f"exocortex catalog: 警告: {summary.warning}。概要は「未記入」にした", file=sys.stderr)
+    content = render_catalog(source_id, source.bibliography, source.toc, date.today(),
+                             source.isbns, source.other_identifiers, summary.text)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        # 概要の呼び出しの間に目録ができていても、書き換えない。
+        with target.open("x", encoding="utf-8") as f:
+            f.write(content)
+    except FileExistsError:
+        print(f"exocortex catalog: エラー: {target.relative_to(repo_root)} が、実行中に作られた。"
+              "目録は書き換えない", file=sys.stderr)
+        return 2
+    print(f"目録を書いた: {target.relative_to(repo_root)}")
+    return 0
+
+
+def run_compare(
+    source_id: str, *, repo_root: Path, title_lookup: TitleLookup | None = None
+) -> int:
+    """原典と目録 catalog/books/<出典ID>.md を比べて、違いを報告する。目録は書き換えない。"""
+    source = _read_source(source_id, repo_root, title_lookup)
+    if isinstance(source, int):
+        return source
+    return _report_comparison(source.target, repo_root, source.bibliography, source.toc,
+                              source.isbns)
+
+
+@dataclass
+class _Source:
+    target: Path
+    bibliography: Bibliography
+    toc: list[TocEntry]
+    isbns: list[Resolved]
+    other_identifiers: list[str]
+
+
+def _read_source(
+    source_id: str, repo_root: Path, title_lookup: TitleLookup | None
+) -> _Source | int:
+    """原典を読んで、作る場合と照合する場合に共通のものをそろえる。エラーなら終了コード 2。"""
     try:
         _check_source_id(source_id)
         target = repo_root / "catalog" / "books" / f"{source_id}.md"
@@ -90,27 +141,7 @@ def run_catalog(
         return 2
     bibliography = read_bibliography(metadata, metadata.language)
     isbns = resolve_isbns(search.found, bibliography.title, title_lookup or online_title_lookup)
-    if target.exists():
-        return _report_comparison(target, repo_root, bibliography, toc, isbns)
-    for resolved in isbns:
-        if resolved.outcome is Outcome.MISMATCH:
-            print(f"exocortex catalog: 警告: {describe(resolved)}", file=sys.stderr)
-    summary = write_summary(model if model is not None else ClaudeCodeModel(), bibliography, toc)
-    if summary.warning:
-        print(f"exocortex catalog: 警告: {summary.warning}。概要は「未記入」にした", file=sys.stderr)
-    content = render_catalog(source_id, bibliography, toc, date.today(), isbns,
-                             search.other_identifiers, summary.text)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        # 概要の呼び出しの間に目録ができていても、書き換えない。
-        with target.open("x", encoding="utf-8") as f:
-            f.write(content)
-    except FileExistsError:
-        print(f"exocortex catalog: エラー: {target.relative_to(repo_root)} が、実行中に作られた。"
-              "目録は書き換えない", file=sys.stderr)
-        return 2
-    print(f"目録を書いた: {target.relative_to(repo_root)}")
-    return 0
+    return _Source(target, bibliography, toc, isbns, search.other_identifiers)
 
 
 def _check_source_id(source_id: str) -> None:

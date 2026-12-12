@@ -64,7 +64,7 @@ def format_of(record: TitleRecord | None) -> str:
 
 
 def describe(resolved: Resolved) -> str:
-    """書誌メモと、--suggest-id の表示に使う、1件の説明。"""
+    """書誌メモと、--suggest の表示に使う、1件の説明。"""
     head = f"ISBN {resolved.isbn}（{'、'.join(resolved.places)}で見つけた）"
     record = resolved.record
     if resolved.outcome is Outcome.MATCH and record:

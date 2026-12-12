@@ -13,11 +13,11 @@ from support.epub import Section
 
 @pytest.fixture
 def make_catalog(cli, corpus, repo):
-    """corpus に合成の EPUB を置き、`catalog <出典ID>` を呼ぶ関数を返す。"""
+    """corpus に合成の EPUB を置き、`catalog --create <出典ID>` を呼ぶ関数を返す。"""
 
     def call(sections=None, *, source_id="synthetic-book", **options):
         corpus.add_epub(source_id, sections, **options)
-        return cli("catalog", source_id)
+        return cli("catalog", "--create", source_id)
 
     return call
 
@@ -56,7 +56,7 @@ def test_prefers_epub_when_pdf_exists_too(cli, corpus, repo):
     corpus.add("synthetic-book", "pdf", b"%PDF-1.4")
     corpus.add_epub("synthetic-book", title="From The EPUB")
 
-    result = cli("catalog", "synthetic-book")
+    result = cli("catalog", "--create", "synthetic-book")
 
     assert result.code == 0, result.err
     assert "From The EPUB" in catalog_text(repo)
@@ -65,7 +65,7 @@ def test_prefers_epub_when_pdf_exists_too(cli, corpus, repo):
 def test_stops_with_pdf_notice_when_only_pdf_exists(cli, corpus, repo):
     corpus.add("synthetic-book", "pdf", b"%PDF-1.4")
 
-    result = cli("catalog", "synthetic-book")
+    result = cli("catalog", "--create", "synthetic-book")
 
     assert result.code == 2
     assert "PDF" in result.err
@@ -73,7 +73,7 @@ def test_stops_with_pdf_notice_when_only_pdf_exists(cli, corpus, repo):
 
 
 def test_stops_when_no_source_exists(cli, corpus, repo):
-    result = cli("catalog", "synthetic-book")
+    result = cli("catalog", "--create", "synthetic-book")
 
     assert result.code == 2
     assert "synthetic-book.epub" in result.err
@@ -81,7 +81,7 @@ def test_stops_when_no_source_exists(cli, corpus, repo):
 
 
 def test_stops_without_corpus_location(cli, repo):
-    result = cli("catalog", "synthetic-book")
+    result = cli("catalog", "--create", "synthetic-book")
 
     assert result.code == 2
     assert "EXOCORTEX_CORPUS" in result.err
@@ -92,10 +92,9 @@ def test_does_not_rewrite_an_existing_catalog(cli, corpus, repo):
     before = path.read_bytes()
     corpus.add_epub("synthetic-book", title="Different Title")
 
-    result = cli("catalog", "synthetic-book")
+    result = cli("catalog", "--create", "synthetic-book")
 
-    assert result.code == 1  # 書き換えずに、原典との照合を報告する（test_compare.py）
-    assert "書き換えない" in result.out
+    assert result.code == 2
     assert path.read_bytes() == before
 
 
@@ -103,7 +102,7 @@ def test_stops_when_the_source_id_exists_in_another_kind(cli, corpus, repo):
     repo.add_catalog("synthetic-book", kind="community")
     corpus.add_epub("synthetic-book")
 
-    result = cli("catalog", "synthetic-book")
+    result = cli("catalog", "--create", "synthetic-book")
 
     assert result.code == 2
     assert "books 以外" in result.err
@@ -337,7 +336,7 @@ def test_epub_without_toc_items_still_gets_a_catalog_with_a_note(make_catalog, r
 def test_stops_when_corpus_location_is_not_a_directory(cli, repo, tmp_path, monkeypatch):
     monkeypatch.setenv("EXOCORTEX_CORPUS", str(tmp_path / "missing"))
 
-    result = cli("catalog", "synthetic-book")
+    result = cli("catalog", "--create", "synthetic-book")
 
     assert result.code == 2
     assert "ディレクトリ" in result.err

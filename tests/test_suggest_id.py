@@ -13,12 +13,12 @@ from support.epub import Section, build_epub
 
 @pytest.fixture
 def suggest(cli, tmp_path):
-    """corpus の外に合成の EPUB を作り、`catalog --suggest-id` を呼ぶ関数を返す。"""
+    """corpus の外に合成の EPUB を作り、`catalog --suggest` を呼ぶ関数を返す。"""
 
     def call(title="Synthetic Book", *, name="downloaded.epub", **options):
         path = tmp_path / "downloads" / name
         build_epub(path, [Section("Chapter 1", ["Synthetic text."])], title=title, **options)
-        return cli("catalog", "--suggest-id", str(path))
+        return cli("catalog", "--suggest", str(path))
 
     return call
 
@@ -185,7 +185,7 @@ def test_not_an_epub_stops_with_exit_code_2(cli, tmp_path, data):
     if data is not None:
         path.write_bytes(data)
 
-    result = cli("catalog", "--suggest-id", str(path))
+    result = cli("catalog", "--suggest", str(path))
 
     assert result.code == 2
     assert "EPUB" in result.err
@@ -197,7 +197,7 @@ def test_zip_without_epub_contents_stops_with_exit_code_2(cli, tmp_path):
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr("readme.txt", "synthetic")
 
-    result = cli("catalog", "--suggest-id", str(path))
+    result = cli("catalog", "--suggest", str(path))
 
     assert result.code == 2
     assert "EPUB" in result.err
