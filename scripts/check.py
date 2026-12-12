@@ -1,6 +1,8 @@
 """公開前の確認と参照整合の検証。いまあるのは、接地検証のやり直しだけである。
 
 claims/ の grounded 方式の主張ファイルと、作業場所にある主張ファイルの案を照合し直す。
+あわせて、claims/ の解説ファイルを、主張ファイルと突き合わせて検査する。解説ファイルの
+検査は原典を要さない。
 原典から全文テキストを作り直し、原典ファイルと全文テキストの SHA-256 が来歴記録と
 一致するときだけ照合する。所見に出すのは主張 ID と理由だけで、原典の文は出さない。
 """
@@ -11,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from extractor.chapters import split_chapters
-from extractor.drafts import RecordedClaim, read_citation_chapters, read_claims
+from extractor.drafts import RecordedClaim, find_body_keys, read_citation_chapters, read_claims
 from extractor.errors import ExtractError, SourceMissing
 from extractor.frontmatter import read_top_level
 from extractor.generate import parse_anchors
@@ -32,11 +34,14 @@ class Target:
     citations: Path
 
 
+EXPLANATIONS_SUFFIX = ".explanations.md"
+
+
 def run_check(*, repo_root: Path) -> int:
     targets = _targets(repo_root)
+    explanations = _explanation_files(repo_root)
     if not targets:
         print("check: 照合し直す主張ファイルがない")
-        return 0
     failed = False
     for target in targets:
         try:
@@ -56,6 +61,8 @@ def run_check(*, repo_root: Path) -> int:
         for claim_id, reason in findings:
             print(f"  {claim_id}: {reason}")
         failed = failed or bool(findings)
+    for path in explanations:
+        failed = _check_explanations(path) or failed
     return 1 if failed else 0
 
 
@@ -63,6 +70,8 @@ def _targets(repo_root: Path) -> list[Target]:
     targets = []
     for kind in KINDS:
         for path in sorted((repo_root / "claims" / kind).glob("*.md")):
+            if path.name.endswith(EXPLANATIONS_SUFFIX):
+                continue
             # research 方式は原典と照合しない。mode が読めないファイルは、黙って飛ばさない。
             if _is_research(path):
                 continue
@@ -75,6 +84,55 @@ def _targets(repo_root: Path) -> list[Target]:
             label = f"tmp:{WORK_ROOT}/{source_id}/{CLAIMS_FILE}"
             targets.append(Target(label, source_id, path, path.with_name(CITATIONS_FILE)))
     return targets
+
+
+def _explanation_files(repo_root: Path) -> list[Path]:
+    return [path for kind in KINDS
+            for path in sorted((repo_root / "claims" / kind).glob(f"*{EXPLANATIONS_SUFFIX}"))]
+
+
+def _check_explanations(path: Path) -> bool:
+    """解説ファイル1つを検査して結果を出す。所見かエラーがあれば True を返す。"""
+    label = f"repo:claims/{path.parent.name}/{path.name}"
+    try:
+        errors, findings, count = _inspect_explanations(path)
+    except (OSError, UnicodeError) as e:
+        print(f"{label}: エラー: ファイルを読めない（{type(e).__name__}）")
+        return True
+    for key in errors:
+        # 値は原典の文でありうるので、キーだけを示す。
+        print(f"{label}: エラー: 記録に本文系のキー {key} がある。原典の本文は記録に書かない")
+    print(f"{label}: 解説 {count} 件、所見 {len(findings)} 件")
+    for claim_id, reason in findings:
+        print(f"  {claim_id}: {reason}")
+    return bool(errors or findings)
+
+
+def _inspect_explanations(path: Path) -> tuple[list[str], list[tuple[str, str]], int]:
+    """(本文系のキー, 主張 ID と理由の所見, 解説の件数) を返す。"""
+    text = path.read_text(encoding="utf-8")
+    explanations = read_claims(text)
+    claims_path = path.with_name(path.name.removesuffix(EXPLANATIONS_SUFFIX) + ".md")
+    grounded_ids: set[str | None] = set()
+    claims_hash = None
+    if claims_path.is_file():
+        provenance = read_top_level(claims_path)
+        if provenance.get("mode") == "grounded":
+            grounded_ids = {c.claim_id for c in read_claims(claims_path.read_text(encoding="utf-8"))}
+            claims_hash = provenance.get("text_sha256")
+    findings = []
+    if claims_hash is not None and read_top_level(path).get("text_sha256") != claims_hash:
+        reason = "text_sha256 が主張ファイルと違う。lines は無効（照合していない）"
+        findings = [(_name(e, i), reason) for i, e in enumerate(explanations, 1)]
+        if not findings:
+            findings = [("来歴記録", reason)]
+    for i, explanation in enumerate(explanations, 1):
+        if explanation.claim_id is None:
+            findings.append((_name(explanation, i), "id を持つ YAML のブロックが読めない"))
+        elif explanation.claim_id not in grounded_ids:
+            findings.append((explanation.claim_id,
+                             "同じ出典の主張ファイルに、grounded 方式の主張として存在しない"))
+    return find_body_keys(text), findings, len(explanations)
 
 
 def _is_research(path: Path) -> bool:

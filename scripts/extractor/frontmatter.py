@@ -42,8 +42,12 @@ def read_reference_edition(path: Path) -> dict[str, str]:
 
 
 def _frontmatter_lines(path: Path) -> list[str]:
+    return frontmatter_lines(path.read_text(encoding="utf-8"))
+
+
+def frontmatter_lines(text: str) -> list[str]:
     """先頭の `---` から次の `---` までの行。閉じていなければ、ないものとする。"""
-    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
         return []
     for end, line in enumerate(lines[1:], 1):

@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass
 
 from extractor.errors import ExtractError
+from extractor.frontmatter import frontmatter_lines
 
 # 原典の本文を入れうるキー（spec/claims.md）。
 _BODY_KEYS = frozenset({
@@ -96,6 +97,18 @@ def read_claims(text: str) -> list[RecordedClaim]:
             blocks = [""]
         claims.extend(_read_block(block) for block in blocks)
     return claims
+
+
+def find_body_keys(text: str) -> list[str]:
+    """frontmatter と YAML のブロックにある本文系のキーを、書かれた順に返す。値は読まない。"""
+    found: list[str] = []
+    for chunk in ["\n".join(frontmatter_lines(text)), *_YAML_BLOCK.findall(text)]:
+        for line in chunk.split("\n"):
+            key, colon, _ = line.partition(":")
+            key = key.strip()
+            if colon and key.lower() in _BODY_KEYS and key not in found:
+                found.append(key)
+    return found
 
 
 def _read_block(block: str) -> RecordedClaim:
