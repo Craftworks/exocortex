@@ -117,3 +117,24 @@ def test_research_claims_and_their_citations_are_not_inspected(cli, place):
 
     assert result.code == 0, result.out + result.err
     assert "エラー" not in result.out
+
+
+def test_claims_without_a_mode_are_still_inspected(cli, place):
+    place(claims_text().replace("mode: grounded\n", "").replace("synthetic-book#deep\nlines", "synthetic-book#deep\ntext: x\nlines"),
+          citations_text())
+
+    result = cli("check")
+
+    assert result.code == 1
+    assert f"{CLAIMS}: エラー: 記録に本文系のキー text がある" in result.out
+    assert "mode が、grounded でも research でもない" in result.out
+
+
+def test_unreadable_citations_are_reported(cli, repo, place):
+    place(claims_text(), citations_text())
+    (repo.root / "citations" / "books" / "synthetic-book.md").write_bytes(b"\xff\xfe")
+
+    result = cli("check")
+
+    assert result.code == 1
+    assert f"{CLAIMS}: エラー: ファイルを読めない" in result.out

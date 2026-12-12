@@ -91,15 +91,13 @@ def _targets(repo_root: Path) -> list[Target]:
 
 
 def _check_body_keys(target: Target) -> bool:
-    """grounded 方式の主張ファイルと、対の citations の本文系のキーを検査する。
+    """research 方式でない主張ファイルと、対の citations の本文系のキーを検査する。
 
-    あれば結果を出して True を返す。読めないファイルは、照合のほうが報告するので、ここでは
+    あれば結果を出して True を返す。mode が欠けた主張ファイルも検査する。mode のエラーが、
+    本文系のキーを隠さないためである。読めないファイルは、照合のほうが報告するので、ここでは
     飛ばす。research 方式の主張ファイルは検査せず、対の citations も検査しない。
     """
-    try:
-        if read_top_level(target.claims).get("mode") != "grounded":
-            return False
-    except (OSError, UnicodeError):
+    if _is_research(target.claims):
         return False
     failed = False
     for label, path in ((target.label, target.claims), (target.citations_label, target.citations)):
