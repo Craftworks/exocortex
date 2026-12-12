@@ -8,6 +8,7 @@ from datetime import date
 
 from epub_metadata import Metadata
 from epub_toc import TocEntry
+from isbn_resolution import Resolved, describe
 from source_id import suggest_id
 
 UNCONFIRMED = "未確認"
@@ -39,7 +40,8 @@ def read_bibliography(metadata: Metadata, lang: str) -> Bibliography:
 
 
 def render_catalog(
-    source_id: str, bibliography: Bibliography, toc: list[TocEntry], today: date
+    source_id: str, bibliography: Bibliography, toc: list[TocEntry], today: date,
+    isbns: list[Resolved], other_identifiers: list[str],
 ) -> str:
     b = bibliography
     heading = b.title if b.title is not None else source_id
@@ -56,17 +58,29 @@ def render_catalog(
         f"    publisher: {_scalar(b.publisher)}\n"
         f"    year: {_scalar(b.year)}\n"
         "    reference: true\n"
-        "    formats: []\n"
+        f"{_formats(isbns)}"
         "---\n\n"
         f"# {heading}\n\n"
         "## 概要\n\n未記入\n\n"
         "## 判定\n\n未判定\n\n"
-        f"## 書誌メモ\n\n{_bibliography_memo(b, toc, today)}\n\n"
+        f"## 書誌メモ\n\n{_bibliography_memo(b, toc, today, isbns, other_identifiers)}\n\n"
         f"## 目次 ({b.lang})\n\n{_toc_intro(b)}\n\n{_toc_list(toc)}"
     )
 
 
-def _bibliography_memo(b: Bibliography, toc: list[TocEntry], today: date) -> str:
+def _formats(isbns: list[Resolved]) -> str:
+    entries = [r for r in isbns if r.in_formats]
+    if not entries:
+        return "    formats: []\n"
+    return "    formats:\n" + "".join(
+        f"      - format: {r.format}\n        isbn: {_scalar(r.isbn)}\n" for r in entries
+    )
+
+
+def _bibliography_memo(
+    b: Bibliography, toc: list[TocEntry], today: date,
+    isbns: list[Resolved], other_identifiers: list[str],
+) -> str:
     lines = [f"書誌情報は{today.isoformat()}に、EPUB のメタデータから写した。"]
     missing = [
         name for name, value in (
@@ -80,7 +94,13 @@ def _bibliography_memo(b: Bibliography, toc: list[TocEntry], today: date) -> str
         lines.append("edition を null にした理由：書名に版の表記がない（英語の表記だけを読む）。")
     if not toc:
         lines.append(f"目次は{UNCONFIRMED}。EPUB の目次（nav か toc.ncx）に項目がなかった。")
-    lines.append(f"ISBN は{UNCONFIRMED}のため、formats は空にした。")
+    if isbns:
+        lines.extend(describe(r) for r in isbns)
+    else:
+        lines.append("ISBN は、メタデータにも前付けと後付けの本文にも見つからなかったので、"
+                     "formats は空にした。")
+    if other_identifiers:
+        lines.append(f"ISBN でない識別子：{'、'.join(other_identifiers)}。")
     return "\n".join(lines)
 
 

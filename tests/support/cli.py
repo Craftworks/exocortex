@@ -36,10 +36,10 @@ class Result:
     err: str
 
 
-def run_main(capsys, argv, *, repo_root: Path, model=None) -> Result:
+def run_main(capsys, argv, *, repo_root: Path, model=None, title_lookup=None) -> Result:
     """main(argv) を呼び、終了コードと出力を返す。"""
     entry = load_entry()
     capsys.readouterr()
-    code = entry.main(argv, repo_root=repo_root, model=model)
+    code = entry.main(argv, repo_root=repo_root, model=model, title_lookup=title_lookup)
     captured = capsys.readouterr()
     return Result(code=code, out=captured.out, err=captured.err)

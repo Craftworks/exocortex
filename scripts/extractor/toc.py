@@ -21,6 +21,11 @@ _NUMBERED = re.compile(
 )
 
 
+def is_numbered(title: str) -> bool:
+    """目次の見出しが、番号のある章の書き方か。"""
+    return _NUMBERED.fullmatch(title) is not None
+
+
 @dataclass(frozen=True)
 class TocItem:
     number: str | None  # 章の番号。番号のない項目は None

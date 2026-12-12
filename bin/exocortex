@@ -75,8 +75,8 @@ def positive_int(value):
     return number
 
 
-def main(argv=None, *, repo_root=None, model=None):
-    """コマンドの入口。テストは repo_root と model を差し替えて、プロセスの中から呼ぶ。"""
+def main(argv=None, *, repo_root=None, model=None, title_lookup=None):
+    """コマンドの入口。テストは repo_root、model、title_lookup を差し替えて、プロセスの中から呼ぶ。"""
     parser = argparse.ArgumentParser(prog="exocortex")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -130,8 +130,8 @@ def main(argv=None, *, repo_root=None, model=None):
                   file=sys.stderr)
             return 2
         if args.suggest_id is not None:
-            return run_suggest_id(args.suggest_id, repo_root=root)
-        return run_catalog(args.source_id, repo_root=root)
+            return run_suggest_id(args.suggest_id, repo_root=root, title_lookup=title_lookup)
+        return run_catalog(args.source_id, repo_root=root, title_lookup=title_lookup)
     return 2
 
 

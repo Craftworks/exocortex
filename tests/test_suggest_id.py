@@ -1,4 +1,4 @@
-"""spec/catalog-command.md のテスト1「出典 ID の案」。ISBN による一致は含まない。"""
+"""spec/catalog-command.md のテスト1「出典 ID の案」。ISBN による一致は test_title_match.py にある。"""
 from __future__ import annotations
 
 import shlex

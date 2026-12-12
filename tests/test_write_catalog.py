@@ -1,6 +1,6 @@
 """spec/catalog-command.md のテスト2「目録の書誌情報」とテスト3「目次」。
 
-ISBN と書名との一致（チケット 03）、概要（チケット 04）、原典との照合（チケット 05）は含まない。
+ISBN と書名との一致（test_isbn.py と test_title_match.py）、概要（チケット 04）、原典との照合（チケット 05）は含まない。
 """
 from __future__ import annotations
 

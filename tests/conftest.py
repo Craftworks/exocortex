@@ -6,12 +6,14 @@ import sys
 import pytest
 
 from support.cli import REPO_ROOT, run_main
-from support.fake_model import FakeModel
-from support.outputs import Workdir
-from support.repo import GIT, Corpus, KnowledgeRepo, install_executable
 
 # 上限の値を小さくして確かめるテストが、main と同じ extractor モジュールを読めるようにする。
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+from support.fake_lookup import FakeTitleLookup  # noqa: E402
+from support.fake_model import FakeModel  # noqa: E402
+from support.outputs import Workdir  # noqa: E402
+from support.repo import GIT, Corpus, KnowledgeRepo, install_executable  # noqa: E402
 
 
 @pytest.fixture
@@ -64,8 +66,11 @@ def claude_on_path(tmp_path, monkeypatch):
 def cli(capsys, repo):
     """main(argv) をプロセスの中から呼ぶ。既定では合成のリポジトリを使う。"""
 
-    def call(*argv, model=None, repo_root=None):
-        return run_main(capsys, list(argv), repo_root=repo_root or repo.root, model=model)
+    def call(*argv, model=None, repo_root=None, title_lookup=None):
+        # 書名を引く部品を渡さないテストが、ネットワークを使わないようにする。
+        lookup = FakeTitleLookup() if title_lookup is None else title_lookup
+        return run_main(capsys, list(argv), repo_root=repo_root or repo.root, model=model,
+                        title_lookup=lookup)
 
     return call
 

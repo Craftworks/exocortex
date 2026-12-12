@@ -7,30 +7,43 @@ from datetime import date
 from pathlib import Path
 
 from catalog_writer import read_bibliography, render_catalog
+from epub_isbn import IsbnSearch, search_isbns
 from epub_metadata import Metadata, read_metadata
 from epub_toc import read_toc
 from extractor.errors import ExtractError
-from extractor.frontmatter import read_editions, unquote
+from extractor.frontmatter import read_editions, read_isbns, unquote
 from extractor.preconditions import KINDS
+from isbn_resolution import Outcome, Resolved, describe, resolve_isbns
 from source_id import suggest_id, titles_match
+from title_lookup import TitleLookup, online_title_lookup
 
 
-def run_suggest_id(source: str, *, repo_root: Path) -> int:
+def run_suggest_id(
+    source: str, *, repo_root: Path, title_lookup: TitleLookup | None = None
+) -> int:
     """EPUB のメタデータ、出典 ID の案、corpus に置くコマンドを表示する。ファイルは動かさない。"""
     try:
         metadata = read_metadata(Path(source))
+        search = search_isbns(Path(source), metadata)
     except ExtractError as e:
         print(f"exocortex catalog: エラー: {e}", file=sys.stderr)
         return 2
     _show_metadata(metadata)
     title = metadata.titles[0] if metadata.titles else ""
+    isbns = resolve_isbns(search.found, title, title_lookup or online_title_lookup)
+    _show_isbns(isbns)
 
     # 同じ書籍に2つの出典 ID が付かないように、目録のある書籍には新しい案を出さない。
+    by_isbn = _cataloged_by_isbn(repo_root, isbns)
     cataloged = _cataloged_books(repo_root, title)
-    if cataloged:
-        print("書名が目録の版の書名と一致する。新しい案は出さず、目録の出典 ID を使う")
+    if by_isbn or cataloged:
+        print("目録のある書籍に見える。新しい案は出さず、目録の出典 ID を使う")
+        for source_id, isbn in by_isbn.items():
+            print(f"{source_id}：見つけた ISBN {isbn} が、目録の版の ISBN と一致する")
         for source_id, cataloged_title in cataloged:
-            print(f"{source_id}（{cataloged_title}）を corpus に置くコマンド:")
+            print(f"{source_id}（{cataloged_title}）：書名が目録の版の書名と一致する")
+        for source_id in dict.fromkeys([*by_isbn, *(i for i, _ in cataloged)]):
+            print(f"{source_id} を corpus に置くコマンド:")
             print(f"  {_cp_command(source, source_id)}")
         return 0
 
@@ -52,7 +65,9 @@ def run_suggest_id(source: str, *, repo_root: Path) -> int:
 SUPPORTED_LANGUAGES = ("en", "ja")
 
 
-def run_catalog(source_id: str, *, repo_root: Path) -> int:
+def run_catalog(
+    source_id: str, *, repo_root: Path, title_lookup: TitleLookup | None = None
+) -> int:
     """corpus の原典から、目録 catalog/books/<出典ID>.md を書く。"""
     try:
         _check_source_id(source_id)
@@ -66,12 +81,20 @@ def run_catalog(source_id: str, *, repo_root: Path) -> int:
                 "en でも ja でもない。目録が対応する言語は英語と日本語だけである"
             )
         toc = read_toc(epub_path)
+        search = search_isbns(epub_path, metadata)
     except ExtractError as e:
         print(f"exocortex catalog: エラー: {e}", file=sys.stderr)
         return 2
     bibliography = read_bibliography(metadata, metadata.language)
+    isbns = resolve_isbns(search.found, bibliography.title, title_lookup or online_title_lookup)
+    for resolved in isbns:
+        if resolved.outcome is Outcome.MISMATCH:
+            print(f"exocortex catalog: 警告: {describe(resolved)}", file=sys.stderr)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(render_catalog(source_id, bibliography, toc, date.today()), encoding="utf-8")
+    target.write_text(
+        render_catalog(source_id, bibliography, toc, date.today(), isbns, search.other_identifiers),
+        encoding="utf-8",
+    )
     print(f"目録を書いた: {target.relative_to(repo_root)}")
     return 0
 
@@ -121,6 +144,26 @@ def _cataloged_books(repo_root: Path, title: str) -> list[tuple[str, str]]:
         if matched is not None:
             found.append((path.stem, matched))
     return found
+
+
+def _cataloged_by_isbn(repo_root: Path, isbns: list[Resolved]) -> dict[str, str]:
+    """見つけた ISBN が、版の ISBN と一致する目録の出典 ID と、一致した ISBN。"""
+    found = {r.isbn for r in isbns}
+    matched = {}
+    for path in sorted((repo_root / "catalog" / "books").glob("*.md")):
+        common = sorted(found & set(read_isbns(path)))
+        if common:
+            matched[path.stem] = common[0]
+    return matched
+
+
+def _show_isbns(isbns: list[Resolved]) -> None:
+    if not isbns:
+        print("ISBN: 見つからなかった")
+    for resolved in isbns:
+        print(f"{describe(resolved)} format: {resolved.format}")
+        if resolved.outcome is Outcome.MISMATCH:
+            print(f"exocortex catalog: 警告: {describe(resolved)}", file=sys.stderr)
 
 
 def _source_ids(repo_root: Path) -> set[str]:
