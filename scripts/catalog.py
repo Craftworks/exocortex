@@ -8,10 +8,10 @@ from pathlib import Path
 
 from catalog_compare import compare_with_catalog
 from catalog_summary import write_summary
-from catalog_writer import read_bibliography, render_catalog
+from catalog_writer import Bibliography, read_bibliography, render_catalog
 from epub_isbn import search_isbns
 from epub_metadata import Metadata, read_metadata
-from epub_toc import read_toc
+from epub_toc import TocEntry, read_toc
 from extractor.errors import ExtractError
 from extractor.model import ClaudeCodeModel
 from extractor.frontmatter import read_editions, read_isbns, unquote
@@ -119,7 +119,10 @@ def _check_source_id(source_id: str) -> None:
         raise ExtractError(f"出典 ID {source_id!r} にパスの要素が含まれている")
 
 
-def _report_comparison(target: Path, repo_root: Path, bibliography, toc, isbns) -> int:
+def _report_comparison(
+    target: Path, repo_root: Path, bibliography: Bibliography, toc: list[TocEntry],
+    isbns: list[Resolved],
+) -> int:
     """目録がある出典は書き換えず、原典との違いを報告する。違いがあれば 1。"""
     try:
         comparison = compare_with_catalog(target, bibliography, toc, isbns)

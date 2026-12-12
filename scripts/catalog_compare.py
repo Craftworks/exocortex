@@ -8,6 +8,7 @@ import json
 import re
 import unicodedata
 from dataclasses import dataclass
+from typing import NamedTuple
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -32,9 +33,9 @@ class Comparison:
     differences: int
 
 
-def _info(text: str) -> str:
-    """違いではなく、参考として並べる行の印。"""
-    return f"\0{text}"
+class Line(NamedTuple):
+    text: str
+    is_difference: bool = True  # False は、違いに数えない参考の行
 
 
 def compare_with_catalog(
@@ -66,21 +67,22 @@ def compare_with_catalog(
         ("ISBN", _isbn_differences(isbns, catalog_isbns)),
         ("書名との一致", _title_match_lines(isbns)),
     ):
-        differences += _add_section(lines, heading, section_lines)
+        differences += _add_section(lines, heading, [
+            line if isinstance(line, Line) else Line(line) for line in section_lines])
 
     lang = _value(edition.get("lang")) or bibliography.lang
     toc_lines = _toc_differences(path, lang, toc)
-    differences += _add_section(lines, f"目次 ({lang})", toc_lines)
+    differences += _add_section(lines, f"目次 ({lang})", [Line(line) for line in toc_lines])
     return Comparison(lines, differences)
 
 
-def _add_section(lines: list[str], heading: str, section_lines: list[str]) -> int:
-    """節を報告に足し、違いの件数を返す。参考の行（_info）は、違いに数えない。"""
+def _add_section(lines: list[str], heading: str, section_lines: list[Line]) -> int:
+    """節を報告に足し、違いの件数を返す。参考の行は、違いに数えない。"""
     lines.append(f"{heading}：")
-    differing = [line for line in section_lines if not line.startswith("\0")]
+    differing = [line for line in section_lines if line.is_difference]
     if not differing:
         lines.append("  違いはなかった")
-    lines.extend(f"  {line.removeprefix(chr(0))}" for line in section_lines)
+    lines.extend(f"  {line.text}" for line in section_lines)
     return len(differing)
 
 
@@ -162,15 +164,15 @@ def _isbn_differences(isbns: list[Resolved], catalog_isbns: list[str]) -> list[s
     return differences
 
 
-def _title_match_lines(isbns: list[Resolved]) -> list[str]:
+def _title_match_lines(isbns: list[Resolved]) -> list[Line]:
     """原典で見つけた ISBN ごとの結果。不一致だけが違いで、一致と未確認は参考として並べる。"""
-    lines: list[str] = []
+    lines: list[Line] = []
     for r in isbns:
         title = f"（引いた書名「{r.record.title}」）" if r.record else ""
         if r.outcome is Outcome.MISMATCH:
-            lines.append(f"ISBN {r.isbn}：書名が一致しない{title}")
+            lines.append(Line(f"ISBN {r.isbn}：書名が一致しない{title}"))
         else:
-            lines.append(_info(f"ISBN {r.isbn}：書名との一致は{r.outcome.value}{title}"))
+            lines.append(Line(f"ISBN {r.isbn}：書名との一致は{r.outcome.value}{title}", False))
     return lines
 
 
