@@ -120,7 +120,7 @@ def main(argv=None, *, repo_root=None, model=None, title_lookup=None):
     def catalog_error(message):
         raise CatalogUsageError(message)
 
-    p_catalog.error = catalog_error
+    p_catalog.error = catalog_error  # type: ignore[method-assign]
     try:
         args, unknown = parser.parse_known_args(argv)
         if args.command == "catalog":

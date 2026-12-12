@@ -73,13 +73,14 @@ def run_create(
     source_id: str, *, repo_root: Path, title_lookup: TitleLookup | None = None, model=None
 ) -> int:
     """corpus の原典から、目録 catalog/books/<出典ID>.md を書く。"""
-    if (error := _mismatch_error(source_id, repo_root, creating=True)):
-        print(f"exocortex catalog: エラー: {error}", file=sys.stderr)
+    try:
+        target = _catalog_path(source_id, repo_root, creating=True)
+    except ExtractError as e:
+        print(f"exocortex catalog: エラー: {e}", file=sys.stderr)
         return 2
-    source = _read_source(source_id, repo_root, title_lookup)
+    source = _read_source(target, source_id, title_lookup)
     if isinstance(source, int):
         return source
-    target = source.target
     for resolved in source.isbns:
         if resolved.outcome is Outcome.MISMATCH:
             print(f"exocortex catalog: 警告: {describe(resolved)}", file=sys.stderr)
@@ -106,34 +107,36 @@ def run_compare(
     source_id: str, *, repo_root: Path, title_lookup: TitleLookup | None = None
 ) -> int:
     """原典と目録 catalog/books/<出典ID>.md を比べて、違いを報告する。目録は書き換えない。"""
-    if (error := _mismatch_error(source_id, repo_root, creating=False)):
-        print(f"exocortex catalog: エラー: {error}", file=sys.stderr)
+    try:
+        target = _catalog_path(source_id, repo_root, creating=False)
+    except ExtractError as e:
+        print(f"exocortex catalog: エラー: {e}", file=sys.stderr)
         return 2
-    source = _read_source(source_id, repo_root, title_lookup)
+    source = _read_source(target, source_id, title_lookup)
     if isinstance(source, int):
         return source
-    return _report_comparison(source.target, repo_root, source.bibliography, source.toc,
+    return _report_comparison(target, repo_root, source.bibliography, source.toc,
                               source.isbns)
 
 
-def _mismatch_error(source_id: str, repo_root: Path, *, creating: bool) -> str | None:
-    """動作と目録の有無が合わないときのメッセージ。原典を読む前に判定する。"""
-    try:
-        _check_source_id(source_id)
-    except ExtractError as e:
-        return str(e)
+def _catalog_path(source_id: str, repo_root: Path, *, creating: bool) -> Path:
+    """検証した目録のパス。動作と目録の有無が合わなければ ExtractError。原典を読む前に判定する。"""
+    _check_source_id(source_id)
     path = repo_root / "catalog" / "books" / f"{source_id}.md"
     shown = path.relative_to(repo_root)
-    if creating and path.exists():
-        return f"目録 {shown} がすでにある。書き換えない。原典と比べるときは --compare を使う"
-    if not creating and not path.exists():
-        return f"目録 {shown} がない。目録を作るときは --create を使う"
-    return None
+    exists = path.exists()
+    if creating and exists:
+        raise ExtractError(
+            f"目録 {shown} がすでにある。書き換えない。原典と比べるときは --compare を使う")
+    if not exists and source_id in _source_ids(repo_root):
+        raise ExtractError(f"出典 ID {source_id} は、books 以外の目録にすでにある")
+    if not creating and not exists:
+        raise ExtractError(f"目録 {shown} がない。目録を作るときは --create を使う")
+    return path
 
 
 @dataclass
 class _Source:
-    target: Path
     bibliography: Bibliography
     toc: list[TocEntry]
     isbns: list[Resolved]
@@ -141,13 +144,10 @@ class _Source:
 
 
 def _read_source(
-    source_id: str, repo_root: Path, title_lookup: TitleLookup | None
+    target: Path, source_id: str, title_lookup: TitleLookup | None
 ) -> _Source | int:
     """原典を読んで、作る場合と照合する場合に共通のものをそろえる。エラーなら終了コード 2。"""
     try:
-        _check_source_id(source_id)
-        target = repo_root / "catalog" / "books" / f"{source_id}.md"
-        _check_not_in_other_kinds(source_id, target, repo_root)
         epub_path = _find_epub(source_id)
         metadata = read_metadata(epub_path)
         if metadata.language not in SUPPORTED_LANGUAGES:
@@ -162,7 +162,7 @@ def _read_source(
         return 2
     bibliography = read_bibliography(metadata, metadata.language)
     isbns = resolve_isbns(search.found, bibliography.title, title_lookup or online_title_lookup)
-    return _Source(target, bibliography, toc, isbns, search.other_identifiers)
+    return _Source(bibliography, toc, isbns, search.other_identifiers)
 
 
 def _check_source_id(source_id: str) -> None:
@@ -189,12 +189,6 @@ def _report_comparison(
         return 1
     print("違いはなかった")
     return 0
-
-
-def _check_not_in_other_kinds(source_id: str, target: Path, repo_root: Path) -> None:
-    """books 以外にある出典 ID は、books の目録として作らない。books の目録は照合の対象になる。"""
-    if not target.exists() and source_id in _source_ids(repo_root):
-        raise ExtractError(f"出典 ID {source_id} は、books 以外の目録にすでにある")
 
 
 def _find_epub(source_id: str) -> Path:

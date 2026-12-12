@@ -95,3 +95,13 @@ def test_the_mismatch_is_reported_even_when_the_original_is_missing(
 
     assert result.code == 2
     assert "--create" in result.err
+
+
+def test_compare_tells_when_the_catalog_is_only_in_another_kind(cli, repo, original, lookup, model):
+    repo.add_catalog("synthetic-book", kind="community")
+
+    result = run(cli, "--compare", lookup, model)
+
+    assert result.code == 2
+    assert "books 以外" in result.err
+    assert "--create を使う" not in result.err
