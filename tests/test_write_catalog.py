@@ -276,11 +276,15 @@ def test_part_like_heading_without_children_is_an_ordinary_item(make_catalog, re
 def test_toc_headings_are_copied_as_written(make_catalog, repo):
     make_catalog([
         Section("1: Don’t  Panic?"),
-        Section("Zero​Width‮ Title"),
+        Section("Zero\u200bWidth\u202e Title"),
+        Section("Line\nbreak\tand tab"),
         Section("Copyright"),
     ])
 
-    assert toc_lines(repo) == ["- 1: Don’t Panic?", "- ZeroWidth Title", "- Copyright"]
+    # 空白の違いは、原典との照合でそろえる。写すときは、リストの1行に収まる範囲だけを変える。
+    assert toc_lines(repo) == [
+        "- 1: Don’t  Panic?", "- ZeroWidth Title", "- Line break and tab", "- Copyright",
+    ]
 
 
 def test_toc_section_starts_with_where_it_was_copied_from(make_catalog, repo):
@@ -317,3 +321,12 @@ def test_epub_without_toc_items_still_gets_a_catalog_with_a_note(make_catalog, r
     assert result.code == 0, result.err
     assert toc_lines(repo) == []
     assert "目次は未確認" in section(catalog_text(repo), "書誌メモ")
+
+
+def test_stops_when_corpus_location_is_not_a_directory(cli, repo, tmp_path, monkeypatch):
+    monkeypatch.setenv("EXOCORTEX_CORPUS", str(tmp_path / "missing"))
+
+    result = cli("catalog", "synthetic-book")
+
+    assert result.code == 2
+    assert "ディレクトリ" in result.err

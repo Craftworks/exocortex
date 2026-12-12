@@ -98,6 +98,8 @@ def _find_epub(source_id: str) -> Path:
     corpus = os.environ.get("EXOCORTEX_CORPUS", "")
     if not corpus:
         raise ExtractError("環境変数 EXOCORTEX_CORPUS が設定されていない。corpus の場所を設定する")
+    if not Path(corpus).is_dir():
+        raise ExtractError(f"EXOCORTEX_CORPUS の {corpus} がディレクトリではない")
     books = Path(corpus) / "books"
     epub = books / f"{source_id}.epub"
     if epub.is_file():

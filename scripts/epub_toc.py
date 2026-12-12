@@ -53,9 +53,14 @@ def _nodes(items) -> list[_Node]:
         children_items = []
         if isinstance(item, tuple):
             item, children_items = item[0], item[1]
-        title = " ".join(sanitize_extracted_text(getattr(item, "title", "") or "")[0].split())
+        title = _one_line(sanitize_extracted_text(getattr(item, "title", "") or "")[0])
         nodes.append(_Node(title, _nodes(children_items)))
     return nodes
+
+
+def _one_line(text: str) -> str:
+    """リストの1行に収めるために、改行とタブだけを空白1つにする。ほかの空白は書かれたとおりに残す。"""
+    return re.sub(r"[\r\n\t]+", " ", text).strip()
 
 
 def _copy_chapters(
