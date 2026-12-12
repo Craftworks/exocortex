@@ -1,4 +1,4 @@
-"""公開前の確認と参照整合の検証。いまあるのは、接地検証のやり直しだけである。
+"""公開前の確認と参照整合の検証。いまあるのは、接地検証のやり直しと、解説ファイルの検査である。
 
 claims/ の grounded 方式の主張ファイルと、作業場所にある主張ファイルの案を照合し直す。
 あわせて、claims/ の解説ファイルを、主張ファイルと突き合わせて検査する。解説ファイルの
@@ -111,14 +111,15 @@ def _check_explanations(path: Path) -> bool:
 def _inspect_explanations(path: Path) -> tuple[list[str], list[tuple[str, str]], int]:
     """(本文系のキー, 主張 ID と理由の所見, 解説の件数) を返す。"""
     text = path.read_text(encoding="utf-8")
-    explanations = read_claims(text)
-    claims_path = path.with_name(path.name.removesuffix(EXPLANATIONS_SUFFIX) + ".md")
-    grounded_ids: set[str | None] = set()
+    explanations = read_claims(text, first_only=True)
+    claims_path = path.with_name(f"{path.name.removesuffix(EXPLANATIONS_SUFFIX)}.md")
+    grounded_ids: set[str] = set()
     claims_hash = None
     if claims_path.is_file():
         provenance = read_top_level(claims_path)
         if provenance.get("mode") == "grounded":
-            grounded_ids = {c.claim_id for c in read_claims(claims_path.read_text(encoding="utf-8"))}
+            grounded_ids = {c.claim_id for c in read_claims(claims_path.read_text(encoding="utf-8"))
+                            if c.claim_id}
             claims_hash = provenance.get("text_sha256")
     findings = []
     if claims_hash is not None and read_top_level(path).get("text_sha256") != claims_hash:
@@ -132,7 +133,7 @@ def _inspect_explanations(path: Path) -> tuple[list[str], list[tuple[str, str]],
         elif explanation.claim_id not in grounded_ids:
             findings.append((explanation.claim_id,
                              "同じ出典の主張ファイルに、grounded 方式の主張として存在しない"))
-    return find_body_keys(text), findings, len(explanations)
+    return find_body_keys(text, first_only=True), findings, len(explanations)
 
 
 def _is_research(path: Path) -> bool:

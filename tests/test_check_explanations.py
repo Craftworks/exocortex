@@ -147,3 +147,14 @@ def test_a_failing_explanations_file_does_not_stop_the_others(cli, repo, place):
     assert result.code == 1
     assert "another-book.md: エラー" in result.out
     assert f"{LABEL}: エラー" in result.out
+
+
+def test_yaml_example_under_a_subheading_is_not_an_attribute_block(cli, repo, place):
+    repo.add_catalog("synthetic-book")
+    example = "\n```yaml\ncontent: 自分で書いた例\n```\n"
+    place(claims_text("deep"), explanations_text("deep") + example)
+
+    result = cli("check")
+
+    assert f"{LABEL}: 解説 1 件、所見 0 件" in result.out
+    assert "エラー: 記録に本文系のキー" not in result.out
