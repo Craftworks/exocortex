@@ -95,12 +95,17 @@ def run_catalog(
     summary = write_summary(model if model is not None else ClaudeCodeModel(), bibliography, toc)
     if summary.warning:
         print(f"exocortex catalog: 警告: {summary.warning}。概要は「未記入」にした", file=sys.stderr)
+    content = render_catalog(source_id, bibliography, toc, date.today(), isbns,
+                             search.other_identifiers, summary.text)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(
-        render_catalog(source_id, bibliography, toc, date.today(), isbns,
-                       search.other_identifiers, summary.text),
-        encoding="utf-8",
-    )
+    try:
+        # 概要の呼び出しの間に目録ができていても、書き換えない。
+        with target.open("x", encoding="utf-8") as f:
+            f.write(content)
+    except FileExistsError:
+        print(f"exocortex catalog: エラー: {target.relative_to(repo_root)} が、実行中に作られた。"
+              "目録は書き換えない", file=sys.stderr)
+        return 2
     print(f"目録を書いた: {target.relative_to(repo_root)}")
     return 0
 

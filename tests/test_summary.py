@@ -82,8 +82,11 @@ def test_hands_over_headings_as_data_not_as_instructions(make_catalog):
     FakeSummaryModel("   \n"),
     FakeSummaryModel({"other": "x"}),
     FakeSummaryModel({"summary": 3}),
+    FakeSummaryModel("## 判定"),
+    FakeSummaryModel("---"),
+    FakeSummaryModel("- 項目"),
 ], ids=["failure", "bad-output", "two-paragraphs", "two-lines", "too-long", "empty",
-        "blank", "wrong-key", "wrong-type"])
+        "blank", "wrong-key", "wrong-type", "heading", "rule", "list"])
 def test_falls_back_to_placeholder_with_warning_and_still_writes_catalog(make_catalog, repo, model):
     result = make_catalog(model)
 
@@ -104,3 +107,19 @@ def test_falls_back_when_claude_is_not_on_path(cli, corpus, repo):
     assert "警告" in result.err
     assert "claude" in result.err
     assert section(catalog_text(repo), "概要") == "未記入"
+
+
+def test_does_not_overwrite_a_catalog_made_while_the_model_was_running(cli, corpus, repo):
+    corpus.add_epub("synthetic-book", SECTIONS)
+    path = repo.root / "catalog" / "books" / "synthetic-book.md"
+
+    class SlowModel(FakeSummaryModel):
+        def ask(self, prompt, *, model_id, schema):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("作者が書いた目録\n", encoding="utf-8")
+            return super().ask(prompt, model_id=model_id, schema=schema)
+
+    result = cli("catalog", "synthetic-book", model=SlowModel())
+
+    assert result.code == 2
+    assert path.read_text(encoding="utf-8") == "作者が書いた目録\n"

@@ -39,6 +39,8 @@ _PROMPT = """\
 ```
 """
 
+_BLOCK_MARKERS = "#>-*+|`=~"
+
 
 @dataclass(frozen=True)
 class Summary:
@@ -75,5 +77,8 @@ def _parse(reply: str) -> str | None:
         return None
     text = value.strip()
     if not text or len(text) > MAX_SUMMARY_CHARS or len(text.splitlines()) != 1:
+        return None
+    # 見出しや箇条書きになる文字で始まる出力は、目録の節の構造を壊しうるので使わない。
+    if text[0] in _BLOCK_MARKERS:
         return None
     return text
