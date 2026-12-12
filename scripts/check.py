@@ -96,6 +96,9 @@ def _check_explanations(path: Path) -> bool:
     label = f"repo:claims/{path.parent.name}/{path.name}"
     try:
         errors, findings, count = _inspect_explanations(path)
+    except ExtractError as e:
+        print(f"{label}: エラー: {e}")
+        return True
     except (OSError, UnicodeError) as e:
         print(f"{label}: エラー: ファイルを読めない（{type(e).__name__}）")
         return True
@@ -116,11 +119,15 @@ def _inspect_explanations(path: Path) -> tuple[list[str], list[tuple[str, str]],
     grounded_ids: set[str] = set()
     claims_hash = None
     if claims_path.is_file():
-        provenance = read_top_level(claims_path)
-        if provenance.get("mode") == "grounded":
-            grounded_ids = {c.claim_id for c in read_claims(claims_path.read_text(encoding="utf-8"))
-                            if c.claim_id}
-            claims_hash = provenance.get("text_sha256")
+        try:
+            provenance = read_top_level(claims_path)
+            if provenance.get("mode") == "grounded":
+                claims = read_claims(claims_path.read_text(encoding="utf-8"))
+                grounded_ids = {c.claim_id for c in claims if c.claim_id}
+                claims_hash = provenance.get("text_sha256")
+        except (OSError, UnicodeError) as e:
+            raise ExtractError(
+                f"主張ファイル {claims_path.name} を読めない（{type(e).__name__}）") from e
     findings = []
     if claims_hash is not None and read_top_level(path).get("text_sha256") != claims_hash:
         reason = "text_sha256 が主張ファイルと違う。lines は無効（照合していない）"

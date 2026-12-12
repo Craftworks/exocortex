@@ -158,3 +158,14 @@ def test_yaml_example_under_a_subheading_is_not_an_attribute_block(cli, repo, pl
 
     assert f"{LABEL}: 解説 1 件、所見 0 件" in result.out
     assert "エラー: 記録に本文系のキー" not in result.out
+
+
+def test_unreadable_claims_file_is_named_as_the_cause(cli, repo, place):
+    repo.add_catalog("synthetic-book")
+    place(claims_text("deep"), explanations_text("deep"))
+    (repo.root / "claims" / "books" / "synthetic-book.md").write_bytes(b"\xff\xfe")
+
+    result = cli("check")
+
+    assert result.code == 1
+    assert f"{LABEL}: エラー: 主張ファイル synthetic-book.md を読めない" in result.out
