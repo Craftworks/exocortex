@@ -12,10 +12,9 @@ from typing import Callable, Union
 Reply = Union[str, Callable[[str, str], str]]
 
 
-def reply_json(*claims: dict, summary: str = "合成の章の要旨") -> str:
+def reply_json(*claims: dict) -> str:
     """出力の形に沿った返答。claims は candidate() で作る。"""
-    digest = {"summary": summary, "concepts": [], "references": []}
-    return json.dumps({"claims": list(claims), "digest": digest}, ensure_ascii=False)
+    return json.dumps({"claims": list(claims)}, ensure_ascii=False)
 
 
 def candidate(*anchors: str, slug: str = "a-slug", claim: str | None = None,
@@ -27,14 +26,39 @@ def candidate(*anchors: str, slug: str = "a-slug", claim: str | None = None,
 
 
 def judged_items(prompt: str) -> list[dict] | None:
-    """判定の呼び出しなら、渡された候補の一覧を返す。候補抽出の呼び出しなら None。
+    """判定の呼び出しなら、渡された候補の一覧を返す。候補抽出の呼び出しなら None。"""
+    data = _judged_data(prompt)
+    return None if data is None else data["candidates"]
 
-    判定の呼び出しは、出力の形に "judgments" を持ち、最後の段落が候補の JSON である。
-    """
-    shape, _, data = prompt.rpartition("\n\n")
-    if '"judgments"' not in shape or not data.startswith('[{"number"'):
+
+def evidence_of(prompt: str) -> list[list[str]]:
+    """判定の呼び出しの候補ごとに、evidence が指す本文の行を返す。"""
+    data = _expect_judged_data(prompt)
+    return [[data["lines"][str(n)] for n in item["evidence"]] for item in data["candidates"]]
+
+
+def handed_lines(prompt: str) -> list[str]:
+    """判定の呼び出しに渡した本文の行を、渡した順に返す。"""
+    return list(_expect_judged_data(prompt)["lines"].values())
+
+
+def _expect_judged_data(prompt: str) -> dict:
+    data = _judged_data(prompt)
+    assert data is not None
+    return data
+
+
+def _judged_data(prompt: str) -> dict | None:
+    """判定の呼び出しは、最後の段落がデータの JSON である。"""
+    data = prompt.rpartition("\n\n")[2]
+    if not data.startswith('{"lines"'):
         return None
     return json.loads(data)
+
+
+def instruction_of(prompt: str) -> str:
+    """判定の呼び出しの、データより前の指示の文。"""
+    return prompt.rpartition("\n\n")[0]
 
 
 def pass_all(stage: str, item: dict) -> bool:
@@ -44,7 +68,7 @@ def pass_all(stage: str, item: dict) -> bool:
 def stage_of(prompt: str) -> str:
     """判定の呼び出しが、どちらの判定か。"""
     stages = [s for s, word in (("actionability", "実行可能性"), ("usefulness", "有用性"))
-              if word in prompt.rpartition("\n\n")[0]]
+              if word in instruction_of(prompt)]
     [stage] = stages
     return stage
 
@@ -53,6 +77,7 @@ def stage_of(prompt: str) -> str:
 class Call:
     prompt: str
     model_id: str
+    schema: dict
 
 
 @dataclass
@@ -72,7 +97,7 @@ class FakeModel:
         return None
 
     def ask(self, prompt: str, *, model_id: str, schema: dict) -> str:
-        self.calls.append(Call(prompt=prompt, model_id=model_id))
+        self.calls.append(Call(prompt=prompt, model_id=model_id, schema=schema))
         items = judged_items(prompt)
         if items is not None:
             stage = stage_of(prompt)

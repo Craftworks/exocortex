@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 
 import pytest
 from hypothesis import HealthCheck, assume, given, settings
@@ -43,7 +44,8 @@ def ground(cli, repo, corpus, claude_on_path, workdir):
         replies = iter([reply_json(*c) for c in claims])
         model = FakeModel(reply=lambda prompt, model_id: next(replies),
                           judge=lambda stage, item: False)
-        return cli("extract", "--mode", "grounded", "synthetic-book", model=model)
+        return cli("extract", "--mode", "grounded", "--parallel", "1", "synthetic-book",
+                   model=model)
 
     return call
 
@@ -175,57 +177,140 @@ def test_each_call_gets_only_the_output_shape_and_its_chapter(cli, repo, corpus,
     ])
     model = FakeModel()
 
-    result = cli("extract", "--mode", "grounded", "synthetic-book", model=model)
+    result = cli("extract", "--mode", "grounded", "--parallel", "1", "synthetic-book", model=model)
 
     assert result.code == 0, result.err
     texts = ["\n".join(chapter_lines(workdir, ref)) for ref in ("1", "2")]
     assert len(model.calls) == 2
     assert all(call.prompt.endswith(text) for call, text in zip(model.calls, texts))
-    # 本文より前（出力の形）は章によらず同じで、本文のほかの情報を含まない。
-    [shape] = {call.prompt[: -len(text)] for call, text in zip(model.calls, texts)}
+    # 本文より前の文と出力の形は章によらず同じで、本文のほかの情報を含まない。
+    [preamble] = {call.prompt[: -len(text)] for call, text in zip(model.calls, texts)}
+    [shape] = {json.dumps(call.schema, ensure_ascii=False) for call in model.calls}
     for marker in ("RESEARCH-CLAIM", "CITATIONS", "synthetic-book", "Synthetic Book", "Topic",
                    "modules", "zebra"):
-        assert marker not in shape
-    for field in ("claim", "slug", "anchors", "low_confidence", "conflict", "digest"):
+        assert marker not in preamble + shape
+    # 1回の読みで拾えるように、5種の観点を本文より前に示す。
+    for viewpoint in ("フレームワーク", "原則", "事例", "反例", "用語"):
+        assert f"\n- {viewpoint}：" in preamble
+    # 出力の形は呼び出しの引数で渡すので、プロンプトには写さない。
+    assert set(model.calls[0].schema["properties"]) == {"claims"}
+    for field in ("claim", "slug", "anchors", "low_confidence", "conflict"):
         assert f'"{field}"' in shape
+        assert f'"{field}"' not in preamble
     assert {call.model_id for call in model.calls} == {"claude-sonnet-5-5"}
 
 
-def test_digests_are_kept_per_chapter(cli, repo, corpus, claude_on_path, workdir):
+def test_no_digest_file_is_left_in_the_workdir(cli, repo, corpus, claude_on_path, workdir):
     repo.add_catalog("synthetic-book")
     corpus.add_epub("synthetic-book")
-    model = FakeModel(reply=reply_json(summary="要旨の記録"))
+    run = lambda: cli("extract", "--mode", "grounded", "synthetic-book", model=FakeModel())
+    digests = workdir.path / "digests.json"
 
-    result = cli("extract", "--mode", "grounded", "synthetic-book", model=model)
+    first = run()
 
-    assert result.code == 0, result.err
-    assert workdir.digests() == [
-        {"chapter": "1", "summary": "要旨の記録", "concepts": [], "references": []},
-    ]
+    assert first.code == 0, first.err
+    assert not digests.exists()
+
+    digests.write_text("[]\n", encoding="utf-8")  # 前の版の実行が残したもの
+    second = run()
+
+    assert second.code == 0, second.err
+    assert not digests.exists()
 
 
 # --- 出力の検査（spec のテスト4のうち句の上限） ---
 
 
-@pytest.mark.parametrize("anchors", [
-    [],
-    ["a", "b", "c", "d"],
-    ["あ" * 41],
-    ["one two three four five six seven eight nine"],
-    ["x" * 41],  # 英語でも、空白のない長い文字列は句ではない
-    ["one\u2014two three\u2013four five six seven eight nine"],  # ダッシュは語を区切る
-    [""],
-    ["  "],
-])
-def test_anchors_over_the_limits_leave_the_chapter_unread(ground, workdir, anchors):
+@pytest.mark.parametrize("anchors", [[], [""], ["  "]])
+def test_a_candidate_without_any_phrase_leaves_the_chapter_unread(ground, workdir, anchors):
     result = ground([[candidate("Deep modules")], [candidate(*anchors)]])
 
     assert result.code != 0
     assert "anchors" in result.err and "章 2" in result.err
-    assert not any(len(a.strip()) > 1 and a in result.err for a in anchors)
     assert workdir.claims_draft()[0]["unread_chapters"] == ["2"]
-    # 上限を超えた句は、どの記録にも入らない。
     assert [c["chapter"] for c in workdir.candidates()] == ["1"]
+
+
+NINE_WORDS = "one two three four five six seven eight nine"
+
+
+@pytest.mark.parametrize("anchor, kept", [
+    (NINE_WORDS, "one two three four five six seven eight"),
+    # 全角の文字を含む句は、40文字まで
+    ("あ" * 41, "あ" * 40),
+    # 英数字の語は、途中で切らない
+    ("あ" * 36 + "module", "あ" * 36),
+    # 切ると本文と照合できなくなる所では切らない（行末ハイフンは次の語と結合する）
+    ("one two three four five six seven pre- and",
+     "one two three four five six seven"),
+    ("あ" * 36 + "pre- and", "あ" * 36),
+    # ダッシュは語を区切る。区切りの字は、本文のとおりに残す
+    ("one\u2014two three\u2013four five six seven eight nine",
+     "one\u2014two three\u2013four five six seven eight"),
+])
+def test_a_phrase_over_the_limits_is_cut_to_its_head(ground, workdir, anchor, kept):
+    result = ground([[candidate(anchor)]], bodies=[[f"{anchor}."]])
+
+    assert result.code == 0, result.err
+    [record] = workdir.candidates()
+    assert record["anchors"] == [kept]
+    assert record["verdict"] == "supported"
+
+
+@pytest.mark.parametrize("unusable", [
+    "x" * 41,  # 空白のない長い文字列は、切る所がない
+    "see " + "x" * 41,  # 長い語を含む句は、手前で切らずに外す
+    "x" * 41 + "あ",  # 全角の文字があっても同じ
+    "設計の原則 " + "x" * 41,
+])
+def test_a_phrase_that_cannot_be_cut_is_left_out(ground, workdir, unusable):
+    result = ground([[candidate("Deep modules", unusable)], []])
+
+    assert result.code == 0, result.err
+    [record] = workdir.candidates()
+    assert record["anchors"] == ["Deep modules"]
+    assert record["verdict"] == "supported"
+
+
+def test_a_candidate_with_no_usable_phrase_is_dropped_with_a_reason(ground, workdir):
+    result = ground([[candidate("x" * 41, slug="long"), candidate("Deep modules")], []])
+
+    assert result.code == 0, result.err
+    records = {r["slug"]: r for r in workdir.candidates()}
+    assert records["a-slug"]["verdict"] == "supported"
+    dropped = records["long"]
+    assert dropped["dropped"] == "anchors"
+    assert dropped["reason"]
+    assert dropped["anchors"] == []
+    # 照合していないので、照合の結果は書かない。
+    assert "verdict" not in dropped and "lines" not in dropped
+    assert "x" * 41 not in workdir.candidates_file.read_text(encoding="utf-8")
+
+
+def test_the_model_is_not_held_to_the_limits_that_the_code_applies(cli, repo, corpus,
+                                                                   claude_on_path):
+    # 呼び出しの出力の形で句の数や長さを縛ると、超えた章が、切り詰める前に失われる。
+    repo.add_catalog("synthetic-book")
+    corpus.add_epub("synthetic-book")
+    model = FakeModel()
+
+    assert cli("extract", "--mode", "grounded", "synthetic-book", model=model).code == 0
+
+    [call] = model.calls
+    anchors = call.schema["properties"]["claims"]["items"]["properties"]["anchors"]
+    assert "maxItems" not in anchors and "maxLength" not in anchors["items"]
+    # 縛らない上限は、項目の説明でモデルに伝える。
+    for limit in ("3つまで", "40文字以内", "8語以内"):
+        assert limit in anchors["description"]
+
+
+def test_only_the_first_three_phrases_are_used(ground, workdir):
+    result = ground([[candidate("Deep modules", "interface", "42 details", "no such phrase")], []])
+
+    assert result.code == 0, result.err
+    [record] = workdir.candidates()
+    assert record["anchors"] == ["Deep modules", "interface", "42 details"]
+    assert record["verdict"] == "supported"
 
 
 @pytest.mark.parametrize("anchors", [
@@ -263,8 +348,6 @@ def _reply(**overrides) -> str:
     _reply(claims=[candidate("a", slug="SECRET" * 20)]),
     _reply(claims=[candidate("a", claim=" ")]),
     _reply(claims=[candidate("a", claim="\ud800")]),  # UTF-8 で書けない
-    _reply(digest={"summary": "SECRET" * 200, "concepts": [], "references": []}),
-    _reply(digest={"summary": "x", "concepts": ["y"] * 11, "references": []}),
 ])
 def test_output_not_matching_the_shape_stops_without_echoing_it(cli, repo, corpus, claude_on_path,
                                                                 workdir, reply):
@@ -397,3 +480,32 @@ def test_a_phrase_planted_in_a_chapter_is_always_supported_there(ground, workdir
 
     assert result.code == 0, result.err
     assert workdir.candidates()[0]["verdict"] == "supported"
+
+
+# 上限を超える句を作る語。切る所の判断が難しくなるものを混ぜる。
+LONG_WORD = st.sampled_from(
+    ["alpha", "it’s", "pre-", "and", "-", "a\u2014b", "設計", "の", "原則", "ＡＰＩ", "x" * 41, "y" * 20])
+
+
+@PROPERTY
+@given(words=st.lists(LONG_WORD, min_size=1, max_size=30),
+       gaps=st.lists(st.sampled_from([" ", ""]), min_size=29, max_size=29))
+def test_any_phrase_from_the_text_is_supported_after_cutting(ground, workdir, words, gaps):
+    phrase = words[0] + "".join(gap + word for gap, word in zip(gaps, words[1:]))
+
+    result = ground([[candidate(phrase)]], bodies=[[phrase]])
+
+    assert result.code == 0, result.err
+    [record] = workdir.candidates()
+    if record["anchors"]:
+        [anchor] = record["anchors"]
+        assert phrase.startswith(anchor)
+        assert record["verdict"] == "supported", record
+        # 記録の上限（日本語などは文字数、英語は語数）に収まっている。
+        if any(unicodedata.east_asian_width(c) in "WF" for c in anchor):
+            assert len(anchor) <= 40
+        else:
+            parts = re.split(r"[\s\u2013\u2014]+", anchor)
+            assert len(parts) <= 8 and max(map(len, parts)) <= 40
+    else:
+        assert record["dropped"] == "anchors"

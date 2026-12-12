@@ -78,6 +78,10 @@ def workdir(exocortex_tmp):
 
 @pytest.fixture
 def extract(cli, repo, claude_on_path):
-    """採用した出典 synthetic-book を目録に置き、grounded 方式の抽出を呼ぶ関数を返す。"""
+    """採用した出典 synthetic-book を目録に置き、grounded 方式の抽出を呼ぶ関数を返す。
+
+    呼ばれた内容を確かめるテストは、偽物のモデルを渡す。
+    """
     repo.add_catalog("synthetic-book")
-    return lambda: cli("extract", "--mode", "grounded", "synthetic-book", model=FakeModel())
+    return lambda model=None: cli(
+        "extract", "--mode", "grounded", "synthetic-book", model=model or FakeModel())

@@ -33,9 +33,6 @@ class Workdir:
     def candidates(self) -> list[dict]:
         return json.loads(self.candidates_file.read_text(encoding="utf-8"))
 
-    def digests(self) -> list[dict]:
-        return json.loads((self.path / "digests.json").read_text(encoding="utf-8"))
-
     @property
     def claims_file(self) -> Path:
         return self.path / "claims.md"

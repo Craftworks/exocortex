@@ -27,7 +27,8 @@ def draft(cli, repo, corpus, claude_on_path):
         corpus.add_epub("synthetic-book", list(sections))
         replies = iter([reply_json(*c) for c in claims])
         model = FakeModel(reply=lambda prompt, model_id: next(replies))
-        return cli("extract", "--mode", "grounded", "synthetic-book", model=model)
+        return cli("extract", "--mode", "grounded", "--parallel", "1", "synthetic-book",
+                   model=model)
 
     return call
 
@@ -202,7 +203,7 @@ def test_extraction_stops_before_the_model_when_the_commit_is_unknown(draft, rep
 def test_failed_run_does_not_leave_the_previous_drafts(draft, workdir):
     assert draft([[candidate("Deep modules")]]).code == 0
 
-    result = draft([[candidate("a", "b", "c", "d")]])
+    result = draft([[candidate()]])  # 句のない候補は、出力の形に合わない
 
     assert result.code != 0
     assert not workdir.claims_file.exists()

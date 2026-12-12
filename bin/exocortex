@@ -68,6 +68,13 @@ def unmet_requirements():
     return missing
 
 
+def positive_int(value):
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("1 以上の整数を指定する")
+    return number
+
+
 def main(argv=None, *, repo_root=None, model=None):
     """コマンドの入口。テストは repo_root と model を差し替えて、プロセスの中から呼ぶ。"""
     parser = argparse.ArgumentParser(prog="exocortex")
@@ -76,6 +83,8 @@ def main(argv=None, *, repo_root=None, model=None):
     p_extract = sub.add_parser("extract", help="出典から主張候補を作る")
     p_extract.add_argument("--mode", choices=["research", "grounded"], required=True,
                            help="research: モデルの知識と Web 検索 / grounded: 原典の全文テキスト")
+    p_extract.add_argument("--parallel", type=positive_int, default=4,
+                           help="同時に走らせるモデルの呼び出しの数（既定: 4、1 で直列）")
     p_extract.add_argument("source_id", help="出典 ID（例: release-it-2e）")
 
     p_show = sub.add_parser("show", help="棚と生成物の一覧と表示")
@@ -108,7 +117,8 @@ def main(argv=None, *, repo_root=None, model=None):
     from show import run_show
 
     if args.command == "extract":
-        return run_extract(args.mode, args.source_id, repo_root=root, model=model)
+        return run_extract(args.mode, args.source_id, repo_root=root,
+                           parallel=args.parallel, model=model)
     if args.command == "show":
         return run_show(args.target)
     if args.command == "check":

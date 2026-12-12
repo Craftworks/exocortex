@@ -15,3 +15,4 @@ CLAUDE.md
 # local issue tracker
 /.scratch/
 /docs/agents/
+.claude-notify.json

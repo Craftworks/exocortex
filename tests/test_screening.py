@@ -11,7 +11,8 @@ from hypothesis import strategies as st
 
 from extractor.identify import drop_duplicates
 from support.epub import Section
-from support.fake_model import FakeModel, candidate, judged_items, reply_json, stage_of
+from support.fake_model import (FakeModel, candidate, evidence_of, handed_lines, instruction_of,
+                                judged_items, reply_json, stage_of)
 
 SONNET = "claude-sonnet-5-5"
 OPUS = "claude-opus-5-5"
@@ -35,7 +36,8 @@ def screen(cli, repo, corpus, claude_on_path):
         model = FakeModel(reply=lambda prompt, model_id: next(replies))
         if judge:
             model.judge = judge
-        return cli("extract", "--mode", "grounded", "synthetic-book", model=model), model
+        return cli("extract", "--mode", "grounded", "--parallel", "1", "synthetic-book",
+                   model=model), model
 
     return call
 
@@ -193,6 +195,20 @@ def test_models_records_only_the_steps_that_ran(screen, workdir, claims, passes,
     assert workdir.claims_draft()[0]["models"] == models
 
 
+def test_the_judge_gets_the_output_shape_only_as_an_argument(screen):
+    result, model = screen([[candidate("alpha")]])
+
+    assert result.code == 0, result.err
+    judging = [c for c in model.calls if judged_items(c.prompt) is not None]
+    assert len(judging) == 2
+    for call in judging:
+        assert call.schema["required"] == ["judgments"]
+        # 項目の名前が引用符つきで現れるのは、末尾のデータだけである。
+        instruction = instruction_of(call.prompt)
+        for field in ("judgments", "properties", "reason"):
+            assert f'"{field}"' not in instruction
+
+
 def test_the_judge_reads_only_the_lines_around_the_evidence(screen):
     body = [f"line {n}." for n in range(1, 21)]
 
@@ -202,7 +218,35 @@ def test_the_judge_reads_only_the_lines_around_the_evidence(screen):
     for call in model.calls[1:]:
         [item] = judged_items(call.prompt) or []
         assert set(item) == {"number", "claim", "evidence"}
-        assert item["evidence"].split("\n") == body[7:12]
+        assert handed_lines(call.prompt) == body[7:12]
+        assert evidence_of(call.prompt) == [body[7:12]]
+
+
+def test_a_line_shared_by_candidates_is_handed_over_once(screen):
+    body = [f"line {n}." for n in range(1, 21)]
+
+    result, model = screen(
+        [[candidate("line 9", slug="later"), candidate("line 7", slug="earlier")]], bodies=[body])
+
+    assert result.code == 0, result.err
+    for call in model.calls[1:]:
+        assert handed_lines(call.prompt) == body[4:11]
+        assert evidence_of(call.prompt) == [body[6:11], body[4:9]]
+        # データの別の場所や指示の文にも、本文を重ねて書かない。
+        assert [call.prompt.count(line) for line in body] == [0] * 4 + [1] * 7 + [0] * 9
+
+
+def test_a_call_does_not_get_the_evidence_of_another_call(screen):
+    body = [f"line {n}." for n in range(1, 21)]
+
+    result, model = screen(
+        [[candidate("line 3", slug="plain"), candidate("line 18", slug="marked", conflict=True)]],
+        bodies=[body])
+
+    assert result.code == 0, result.err
+    plain, marked, both = [handed_lines(c.prompt) for c in model.calls[1:]]
+    assert (plain, marked) == (body[0:5], body[15:20])
+    assert both == [*body[0:5], *body[15:20]]
 
 
 def test_anchors_far_apart_do_not_hand_over_what_lies_between(screen):
@@ -211,17 +255,21 @@ def test_anchors_far_apart_do_not_hand_over_what_lies_between(screen):
     result, model = screen([[candidate("line 18", "line 3")]], bodies=[body])
 
     assert result.code == 0, result.err
-    [item] = judged_items(model.calls[1].prompt) or []
-    assert item["evidence"].split("\n") == [*body[0:5], "…", *body[15:20]]
+    prompt = model.calls[1].prompt
+    assert handed_lines(prompt) == evidence_of(prompt)[0] == [*body[0:5], *body[15:20]]
+    # 省いた所は、行番号が飛ぶことで分かる。
+    [item] = judged_items(prompt) or []
+    numbers = item["evidence"]
+    assert [b - a for a, b in zip(numbers, numbers[1:])] == [1, 1, 1, 1, 11, 1, 1, 1, 1]
 
 
 def test_the_evidence_does_not_leave_the_chapter(screen):
     result, model = screen([[candidate("gamma")], [candidate("delta", slug="d")]])
 
     assert result.code == 0, result.err
-    first, second = [(judged_items(c.prompt) or [])[0]["evidence"] for c in model.calls[2:4]]
-    assert first.endswith("gamma third.") and "delta" not in first
-    assert second.startswith("Chapter 2") and "gamma" not in second
+    first, second = [handed_lines(c.prompt) for c in model.calls[2:4]]
+    assert first[-1] == "gamma third." and not any("delta" in line for line in first)
+    assert second[0] == "Chapter 2" and not any("gamma" in line for line in second)
 
 
 def _judgments(*items) -> str:
@@ -315,3 +363,51 @@ def test_every_candidate_ends_up_in_exactly_one_place_with_a_unique_id(screen, w
     assert placed == Counter(
         key(" ".join(c["slug"].split()), c["claim"], c["anchors"]) for c in generated)
     assert all(r["dropped"] and r["reason"] for r in workdir.candidates())
+
+
+# --- 対立の印がある候補を落とさない例外 ---
+
+
+def instructions_by_stage(model):
+    return {stage_of(c.prompt): instruction_of(c.prompt) for c in model.calls
+            if judged_items(c.prompt) is not None}
+
+
+def test_both_judgements_state_the_exception_for_conflicting_candidates_only(screen):
+    result, model = screen([[candidate("alpha")]])
+
+    assert result.code == 0, result.err
+    instructions = instructions_by_stage(model)
+    assert set(instructions) == {"actionability", "usefulness"}
+    for instruction in instructions.values():
+        for word in ("conflict が true", "代わりの手順", "抽象的", "根拠が本文",
+                     "判断の粒度"):
+            assert word in instruction
+        # 批判や評価という言葉で守ると、定義の説明まで当たる。範囲は印だけで決める。
+        assert "批判" not in instruction
+
+
+def test_usefulness_does_not_drop_what_the_reader_already_knows(screen):
+    result, model = screen([[candidate("alpha")]])
+
+    assert result.code == 0, result.err
+    instructions = instructions_by_stage(model)
+    for word in ("知っているかどうかは問わない", "事例を紹介するだけ", "定義や利点を説明するだけ"):
+        assert word in instructions["usefulness"]
+    assert "当然そうする" not in instructions["usefulness"]
+    # 例外などで周知を挙げると、挙げていない候補は周知で落としてよいと読める。
+    assert all("周知" not in instruction for instruction in instructions.values())
+
+
+def test_the_judge_is_told_which_candidates_conflict(screen):
+    result, model = screen([[
+        candidate("alpha", slug="plain", claim="対立しない主張。"),
+        candidate("beta", slug="against", claim="対立する主張。", conflict=True),
+        candidate("gamma", slug="unsure", claim="確信の低い主張。", low_confidence=True),
+    ]])
+
+    assert result.code == 0, result.err
+    handed = [item for c in model.calls for item in judged_items(c.prompt) or []]
+    # 実行可能性と有用性の2回とも、対立の印がある候補にだけ付く。
+    assert sorted((i["claim"], i.get("conflict", False)) for i in handed) == sorted(
+        [("対立しない主張。", False), ("対立する主張。", True), ("確信の低い主張。", False)] * 2)

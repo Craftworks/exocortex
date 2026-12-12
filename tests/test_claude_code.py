@@ -27,7 +27,7 @@ def run(cli, repo, corpus):
         Section("Chapter 1", ["Topic A", "alpha first."]),
         Section("Chapter 2", ["Topic B", "delta second."]),
     ])
-    return lambda: cli("extract", "--mode", "grounded", "synthetic-book")
+    return lambda: cli("extract", "--mode", "grounded", "--parallel", "1", "synthetic-book")
 
 
 def chapter_reply(*claims: dict) -> dict:
@@ -73,7 +73,7 @@ def test_each_call_is_a_new_isolated_session_with_a_structured_output(claude, ru
         assert not any("alpha first." in a or "delta second." in a for a in argv)
     schemas = [json.loads(option(c["argv"], "--json-schema")) for c in calls]
     assert [schema["required"] for schema in schemas] == [
-        ["claims", "digest"], ["claims", "digest"], ["judgments"], ["judgments"]]
+        ["claims"], ["claims"], ["judgments"], ["judgments"]]
     assert "alpha first." in calls[0]["stdin"] and "delta" not in calls[0]["stdin"]
     assert "delta second." in calls[1]["stdin"] and "alpha" not in calls[1]["stdin"]
 
@@ -140,7 +140,6 @@ def test_a_chapter_with_a_malformed_output_is_recorded_as_unread(claude, run, wo
     provenance, claims = workdir.claims_draft()
     assert provenance["unread_chapters"] == ["1"]
     assert [claim_id for claim_id, _, _ in claims] == ["synthetic-book#a-slug"]
-    assert [d["chapter"] for d in workdir.digests()] == ["2"]
     assert "章 1" in done.err
     assert "SECRET" not in done.out + done.err
 

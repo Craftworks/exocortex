@@ -11,6 +11,10 @@
 番号のない項目（Summary や Conclusion など）は、章の中の節と同じ名前のことがある。
 本物は後ろにあるので、次の見出しより手前にある同じ名前の行のうち、最後の行を選ぶ。
 
+索引は目次に載らないことがある。目次で最後の章の後ろに区切りの項目がないときは、最後の
+章の中で索引の見出しを探し、その手前で章を終える。本文にも Index の行は出るので、
+後に続く行の多くが「語とページ番号」の形のときだけ、索引の始まりとみなす。
+
 節は公開する citations に載るので、章より厳しく見つける。章のように本文の量で
 選ばず、見出しかもしれない行が章に1つだけのときに見出しとする。別の節の名前と
 続けて並ぶ行は、節の一覧とみなして数えない。見出しと目次の違いとして無視するのは、
@@ -31,6 +35,21 @@ from extractor.toc import TocItem
 
 # 見出しが、本文で折り返されて分かれうる行数。
 MAX_TITLE_LINES = 3
+
+# 目次にない索引の見出し。比べる形にそろえ、空白を除いて比べる。
+INDEX_HEADINGS = ("index", "索引")
+# 索引の見出しの後ろで、索引の項目の形かを見る空行でない行の数。
+INDEX_SAMPLE_LINES = 20
+# そのうち、索引の項目か見出し文字の行が占める割合の下限。親の語（ページ番号の
+# ない行）が間に入るので、すべては求めない。
+INDEX_MIN_SHARE = 0.6
+# 索引の項目が少なくともいくつあれば、索引とみなすか。
+INDEX_MIN_ENTRIES = 3
+# 索引の項目。語の後に、ページ番号かその範囲が1つ以上続く。語とページ番号の間は、
+# 読点かリーダー（… は比べる形で ... になる）。空白だけで区切るのは日本語の語の
+# 後ろに限る。英語の「Step 1」のような地の文や表の行を、項目と取り違えないためである。
+_PAGE = r"\d+(?: ?[-~〜] ?\d+)?"
+_INDEX_ENTRY = re.compile(rf".*(?:\D[,、] ?|\D\.{{2,}} ?|[^\x00-\x7f] ){_PAGE}(?:[,、] ?{_PAGE})*")
 
 
 @dataclass(frozen=True)
@@ -88,6 +107,9 @@ def split_chapters(lines: list[str], toc: list[TocItem]) -> ChapterSplit:
     chapters = []
     read = set()
     ends = [h.start for h in headings[1:]] + [len(lines)]
+    if headings and toc[-1].chapter is not None:
+        # 目次で最後の章の後ろに区切りの項目がないと、目次に載らない索引が最後の章に入る。
+        ends[-1] = _find_index(normalized, headings[-1].stop, ends[-1])
     for heading, end in zip(headings, ends):
         item = toc[heading.item]
         ref = item.chapter
@@ -106,6 +128,21 @@ def split_chapters(lines: list[str], toc: list[TocItem]) -> ChapterSplit:
         if item.chapter is not None and index not in read
     ]
     return ChapterSplit(chapters, unread)
+
+
+def _find_index(lines: list[str], start: int, end: int) -> int:
+    """start から end の手前までに索引が始まるなら、その見出しの行。なければ end。"""
+    headings = [at for at in range(start, end) if _unspaced(lines[at]) in INDEX_HEADINGS]
+    # 見出しごとに、次の見出しの手前までの行で決める。本文の Index の行が索引の
+    # すぐ手前にあっても、索引の項目を数えないようにする。
+    for at, stop in zip(headings, [*headings[1:], end]):
+        sample = [line for line in lines[at + 1:stop] if line][:INDEX_SAMPLE_LINES]
+        entries = sum(bool(_INDEX_ENTRY.fullmatch(line)) for line in sample)
+        letter_lines = sum(len(line) == 1 and line.isalpha() for line in sample)
+        share = (entries + letter_lines) / len(sample) if sample else 0
+        if entries >= INDEX_MIN_ENTRIES and share >= INDEX_MIN_SHARE:
+            return at
+    return end
 
 
 def _find_sections(lines: list[str], start: int, titles: tuple[str, ...]) -> tuple[Section, ...]:

@@ -36,7 +36,8 @@ def draft(cli, repo, corpus, claude_on_path):
                             [candidate("defined away", slug="errors")]]
         replies = iter([reply_json(*c) for c in claims])
         model = FakeModel(reply=lambda prompt, model_id: next(replies))
-        result = cli("extract", "--mode", "grounded", "synthetic-book", model=model)
+        result = cli("extract", "--mode", "grounded", "--parallel", "1", "synthetic-book",
+                     model=model)
         assert result.code == 0, result.err
 
     return call
@@ -178,6 +179,24 @@ def test_claim_listed_in_citations_but_unreadable_is_a_finding(draft, cli, workd
     assert findings(result.out) == {
         "2 番目の主張": "id を持つ YAML のブロックが読めない",
         "errors": "citations にあるが、主張ファイルから読めない",
+    }
+
+
+@pytest.mark.parametrize("anchor", [
+    "one two three four five six seven eight nine",
+    "あ" * 41,
+    "x" * 41,
+])
+def test_a_phrase_over_the_limits_in_a_record_is_a_finding(draft, cli, workdir, anchor):
+    # モデルの出力と違い、記録の句は切り詰めない。
+    draft()
+    edit(workdir.claims_file, '["defined away"]', f'["{anchor}"]')
+
+    result = cli("check")
+
+    assert result.code == 1
+    assert findings(result.out) == {
+        "errors": "anchors の 1 番目が長すぎる。40文字以内（英語は8語以内）にする",
     }
 
 
