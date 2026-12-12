@@ -73,6 +73,9 @@ def run_create(
     source_id: str, *, repo_root: Path, title_lookup: TitleLookup | None = None, model=None
 ) -> int:
     """corpus の原典から、目録 catalog/books/<出典ID>.md を書く。"""
+    if (error := _mismatch_error(source_id, repo_root, creating=True)):
+        print(f"exocortex catalog: エラー: {error}", file=sys.stderr)
+        return 2
     source = _read_source(source_id, repo_root, title_lookup)
     if isinstance(source, int):
         return source
@@ -103,11 +106,29 @@ def run_compare(
     source_id: str, *, repo_root: Path, title_lookup: TitleLookup | None = None
 ) -> int:
     """原典と目録 catalog/books/<出典ID>.md を比べて、違いを報告する。目録は書き換えない。"""
+    if (error := _mismatch_error(source_id, repo_root, creating=False)):
+        print(f"exocortex catalog: エラー: {error}", file=sys.stderr)
+        return 2
     source = _read_source(source_id, repo_root, title_lookup)
     if isinstance(source, int):
         return source
     return _report_comparison(source.target, repo_root, source.bibliography, source.toc,
                               source.isbns)
+
+
+def _mismatch_error(source_id: str, repo_root: Path, *, creating: bool) -> str | None:
+    """動作と目録の有無が合わないときのメッセージ。原典を読む前に判定する。"""
+    try:
+        _check_source_id(source_id)
+    except ExtractError as e:
+        return str(e)
+    path = repo_root / "catalog" / "books" / f"{source_id}.md"
+    shown = path.relative_to(repo_root)
+    if creating and path.exists():
+        return f"目録 {shown} がすでにある。書き換えない。原典と比べるときは --compare を使う"
+    if not creating and not path.exists():
+        return f"目録 {shown} がない。目録を作るときは --create を使う"
+    return None
 
 
 @dataclass
