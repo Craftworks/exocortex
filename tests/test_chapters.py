@@ -102,25 +102,36 @@ def test_front_and_back_matter_stay_out_of_every_chapter(repo, corpus, extract, 
     assert texts["2"].split("\n") == ["Chapter 2", "Going Further", *prose("two")]
 
 
+def paragraphs(lines: list[str]) -> str:
+    return "".join(f"<p>{line}</p>" for line in lines)
+
+
 # 索引の項目。語の後にページ番号が続き、見出し文字の行や、ページ番号のない親の語が間に入る。
 INDEX_ENTRIES = [
     "A", "abstraction, 12", "accuracy", "ensuring, 30–31", "single source, 31",
     "adapters, 45, 47–48", "B", "boundaries, 7", "bounded context, 101–104", "builds, 88",
 ]
-INDEX_ENTRIES_JA = ["あ", "アジャイル 12", "依存 30-31", "か", "境界 7, 45", "結合 88", "テスト 101"]
+INDEX_ENTRIES_JA = [
+    "あ", "アジャイル 12", "依存 30-31", "か", "境界 7、45", "結合……88", "テスト 101",
+]
 
 
-@pytest.mark.parametrize("heading, entries", [
-    ("Index", INDEX_ENTRIES), ("INDEX", INDEX_ENTRIES), ("索引", INDEX_ENTRIES_JA),
-])
-def test_index_missing_from_the_toc_stays_out_of_the_last_chapter(repo, corpus, extract,
-                                                                  workdir, heading, entries):
+def book_ending_with(repo, corpus, last_chapter: list[str], index: list[str] | None = None):
+    """目次に索引のない2章の本を作る。index を渡すと、最後の章の後ろに置く。"""
     repo.add_catalog("synthetic-book", toc=["- 1 Getting Started", "- 2 Going Further"])
     corpus.add_epub("synthetic-book", [
         chapter(1, "Getting Started", prose("one")),
-        chapter(2, "Going Further", prose("two")),
-        Section("index", body_html="".join(f"<p>{line}</p>" for line in [heading, *entries])),
+        chapter(2, "Going Further", last_chapter),
+        *([Section("index", body_html=paragraphs(index))] if index else []),
     ])
+
+
+@pytest.mark.parametrize("index", [
+    ["Index", *INDEX_ENTRIES], ["INDEX", *INDEX_ENTRIES], ["索引", *INDEX_ENTRIES_JA],
+])
+def test_index_missing_from_the_toc_stays_out_of_the_last_chapter(repo, corpus, extract,
+                                                                  workdir, index):
+    book_ending_with(repo, corpus, prose("two"), index)
 
     result = extract()
 
@@ -128,15 +139,19 @@ def test_index_missing_from_the_toc_stays_out_of_the_last_chapter(repo, corpus, 
     assert chapter_texts(workdir)["2"].split("\n") == ["Chapter 2", "Going Further", *prose("two")]
 
 
-def test_index_line_in_the_last_chapter_body_does_not_cut_it(repo, corpus, extract, workdir):
-    repo.add_catalog("synthetic-book", toc=["- 1 Getting Started", "- 2 Going Further"])
-    # 索引を論じる節の見出しの後には、地の文が続く。
-    body = ["Index", *prose("two"), "Index", "Chapter 3, 12", *prose("more")]
-    corpus.add_epub("synthetic-book", [
-        chapter(1, "Getting Started", prose("one")),
-        chapter(2, "Going Further", body),
-        Section("index", body_html="".join(f"<p>{line}</p>" for line in ["Index", *INDEX_ENTRIES])),
-    ])
+@pytest.mark.parametrize("body", [
+    pytest.param(["Index", *prose("two"), "Index", "Chapter 3, 12", *prose("more")],
+                 id="section-heading-before-the-index"),
+    # 番号で終わる行や1文字の行が続いても、語とページ番号の形でなければ索引ではない。
+    pytest.param([*prose("two"), "Index", "Id Operation Rows", "0 SELECT STATEMENT 1",
+                  "1 TABLE ACCESS BY INDEX ROWID 1", "2 INDEX UNIQUE SCAN 1", "3", "•",
+                  "The plan reads 3 blocks."], id="table-after-the-word"),
+    pytest.param([*prose("two"), "Index", "Step 1", "Step 2", "Step 3", "Done."],
+                 id="numbered-steps-after-the-word"),
+])
+def test_index_line_in_the_last_chapter_body_does_not_cut_it(repo, corpus, extract, workdir,
+                                                             body):
+    book_ending_with(repo, corpus, body, ["Index", *INDEX_ENTRIES])
 
     result = extract()
 
@@ -144,16 +159,42 @@ def test_index_line_in_the_last_chapter_body_does_not_cut_it(repo, corpus, extra
     assert chapter_texts(workdir)["2"].split("\n") == ["Chapter 2", "Going Further", *body]
 
 
-def test_back_matter_in_the_toc_after_the_last_chapter_keeps_the_index_rule_off(
+ENTRY = "term, 12"
+PARENT = "parent term"  # ページ番号のない親の語
+
+
+@pytest.mark.parametrize("following, is_index", [
+    # 見出しの後ろの20行のうち、6割が索引の項目か見出し文字の行なら索引とみなす。
+    ([*[PARENT] * 8, *[ENTRY] * 12], True),
+    ([*[PARENT] * 9, *[ENTRY] * 11], False),
+    # 21行目より後ろは見ない。
+    ([*[PARENT] * 9, *[ENTRY] * 11, *[ENTRY] * 30], False),
+    ([*[PARENT] * 7, "A", *[ENTRY] * 12], True),
+    # 見出し文字の行が多くても、索引の項目が3つより少なければ索引とみなさない。
+    (["A", ENTRY, "B", ENTRY, "C"], False),
+    (["A", ENTRY, "B", ENTRY, "C", ENTRY], True),
+])
+def test_index_needs_enough_entries_after_its_heading(repo, corpus, extract, workdir, following,
+                                                      is_index):
+    book_ending_with(repo, corpus, [*prose("two"), "Index", *following])
+
+    result = extract()
+
+    assert result.code == 0, result.err
+    text = chapter_texts(workdir)["2"].split("\n")
+    rest = [] if is_index else ["Index", *following]
+    assert text == ["Chapter 2", "Going Further", *prose("two"), *rest]
+
+
+def test_back_matter_in_the_toc_after_the_last_chapter_leaves_its_range_as_is(
     repo, corpus, extract, workdir
 ):
     repo.add_catalog("synthetic-book", toc=["- 1 Getting Started", "- Bibliography"])
-    # 目次に区切りがあるときは、その手前までが章で、章の中の索引らしい行は探さない。
+    # 目次に区切りの項目があるときは、その手前までが章で、章の中の索引らしい行は探さない。
     body = [*prose("one"), "Index", *INDEX_ENTRIES]
     corpus.add_epub("synthetic-book", [
         chapter(1, "Getting Started", body),
-        Section("Bibliography", body_html="".join(f"<p>{p}</p>" for p in
-                                                  ["Bibliography", *prose("books")])),
+        Section("Bibliography", body_html=paragraphs(["Bibliography", *prose("books")])),
     ])
 
     result = extract()
