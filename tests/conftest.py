@@ -12,6 +12,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from support.fake_lookup import FakeTitleLookup  # noqa: E402
 from support.fake_model import FakeModel  # noqa: E402
+from support.fake_summary_model import FakeSummaryModel  # noqa: E402
 from support.outputs import Workdir  # noqa: E402
 from support.repo import GIT, Corpus, KnowledgeRepo, install_executable  # noqa: E402
 
@@ -69,6 +70,9 @@ def cli(capsys, repo):
     def call(*argv, model=None, repo_root=None, title_lookup=None):
         # 書名を引く部品を渡さないテストが、ネットワークを使わないようにする。
         lookup = FakeTitleLookup() if title_lookup is None else title_lookup
+        # 概要を書くモデルも同じで、渡さなければ決まった概要を返す偽物にする。
+        if model is None and argv[:1] == ("catalog",):
+            model = FakeSummaryModel()
         return run_main(capsys, list(argv), repo_root=repo_root or repo.root, model=model,
                         title_lookup=lookup)
 

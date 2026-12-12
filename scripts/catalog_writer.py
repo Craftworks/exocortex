@@ -41,7 +41,7 @@ def read_bibliography(metadata: Metadata, lang: str) -> Bibliography:
 
 def render_catalog(
     source_id: str, bibliography: Bibliography, toc: list[TocEntry], today: date,
-    isbns: list[Resolved], other_identifiers: list[str],
+    isbns: list[Resolved], other_identifiers: list[str], summary: str | None = None,
 ) -> str:
     b = bibliography
     heading = b.title if b.title is not None else source_id
@@ -61,7 +61,7 @@ def render_catalog(
         f"{_formats(isbns)}"
         "---\n\n"
         f"# {heading}\n\n"
-        "## 概要\n\n未記入\n\n"
+        f"## 概要\n\n{summary or '未記入'}\n\n"
         "## 判定\n\n未判定\n\n"
         f"## 書誌メモ\n\n{_bibliography_memo(b, toc, today, isbns, other_identifiers)}\n\n"
         f"## 目次 ({b.lang})\n\n{_toc_intro(b)}\n\n{_toc_list(toc)}"

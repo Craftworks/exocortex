@@ -1,6 +1,6 @@
 """spec/catalog-command.md のテスト2「目録の書誌情報」とテスト3「目次」。
 
-ISBN と書名との一致（test_isbn.py と test_title_match.py）、概要（チケット 04）、原典との照合（チケット 05）は含まない。
+ISBN と書名との一致（test_isbn.py と test_title_match.py）、概要（test_summary.py）、原典との照合（チケット 05）は含まない。
 """
 from __future__ import annotations
 
@@ -122,13 +122,13 @@ def section(text, name):
     return body.split("\n## ", 1)[0].strip()
 
 
-def test_has_undecided_judgement_and_placeholder_summary_without_claim_summary(
+def test_has_undecided_judgement_and_summary_without_claim_summary(
     make_catalog, repo
 ):
     make_catalog()
 
     text = catalog_text(repo)
-    assert section(text, "概要") == "未記入"
+    assert section(text, "概要") == "合成の概要。"  # 偽物のモデルの既定の返答
     assert section(text, "判定") == "未判定"
     assert "章ごとの主張要約" not in text
     headings = [line for line in text.splitlines() if line.startswith("## ")]

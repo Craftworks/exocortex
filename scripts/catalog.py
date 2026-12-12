@@ -6,11 +6,13 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from catalog_summary import write_summary
 from catalog_writer import read_bibliography, render_catalog
 from epub_isbn import search_isbns
 from epub_metadata import Metadata, read_metadata
 from epub_toc import read_toc
 from extractor.errors import ExtractError
+from extractor.model import ClaudeCodeModel
 from extractor.frontmatter import read_editions, read_isbns, unquote
 from extractor.preconditions import KINDS
 from isbn_resolution import Outcome, Resolved, describe, resolve_isbns
@@ -66,7 +68,7 @@ SUPPORTED_LANGUAGES = ("en", "ja")
 
 
 def run_catalog(
-    source_id: str, *, repo_root: Path, title_lookup: TitleLookup | None = None
+    source_id: str, *, repo_root: Path, title_lookup: TitleLookup | None = None, model=None
 ) -> int:
     """corpus の原典から、目録 catalog/books/<出典ID>.md を書く。"""
     try:
@@ -90,9 +92,13 @@ def run_catalog(
     for resolved in isbns:
         if resolved.outcome is Outcome.MISMATCH:
             print(f"exocortex catalog: 警告: {describe(resolved)}", file=sys.stderr)
+    summary = write_summary(model if model is not None else ClaudeCodeModel(), bibliography, toc)
+    if summary.warning:
+        print(f"exocortex catalog: 警告: {summary.warning}。概要は「未記入」にした", file=sys.stderr)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
-        render_catalog(source_id, bibliography, toc, date.today(), isbns, search.other_identifiers),
+        render_catalog(source_id, bibliography, toc, date.today(), isbns,
+                       search.other_identifiers, summary.text),
         encoding="utf-8",
     )
     print(f"目録を書いた: {target.relative_to(repo_root)}")

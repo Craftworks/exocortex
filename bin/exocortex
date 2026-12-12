@@ -131,7 +131,8 @@ def main(argv=None, *, repo_root=None, model=None, title_lookup=None):
             return 2
         if args.suggest_id is not None:
             return run_suggest_id(args.suggest_id, repo_root=root, title_lookup=title_lookup)
-        return run_catalog(args.source_id, repo_root=root, title_lookup=title_lookup)
+        return run_catalog(args.source_id, repo_root=root, title_lookup=title_lookup,
+                           model=model)
     return 2
 
 
